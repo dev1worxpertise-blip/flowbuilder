@@ -399,6 +399,230 @@ export function buildAiVoicePlatformTemplate(): Diagram {
   };
 }
 
+// 7B. Worxpertise Enterprise AI Voice Platform (Storyline Pitch Edition)
+export function buildAiVoicePlatformStorylineTemplate(): Diagram {
+  const now = Date.now();
+  const nodes: FlowNode[] = [
+    // Phase 1: Ingress & Media Transport
+    {
+      id: "v_sip",
+      type: "pill",
+      position: { x: 40, y: 220 },
+      data: {
+        title: "1. Inbound SIP Call",
+        subtitle: "PSTN / Asterisk Trunk (G.711)",
+        accent: "blue",
+        width: 190,
+        height: 60,
+        glow: true,
+        chapter: "Phase 1: Ingress & Media Transport",
+        chapterIndex: 1,
+        metric: "<12ms Jitter",
+        healthStatus: "healthy",
+        storyNarrative: "Carrier-grade SIP trunking establishes carrier handoff and authenticates incoming voice packets.",
+      },
+    },
+    {
+      id: "v_bridge",
+      type: "card",
+      position: { x: 290, y: 205 },
+      data: {
+        title: "2. LiveKit Media Bridge",
+        subtitle: "SIP to WebRTC audio conversion",
+        accent: "blue",
+        width: 230,
+        height: 90,
+        glow: true,
+        icon: "📡",
+        chapter: "Phase 1: Ingress & Media Transport",
+        chapterIndex: 1,
+        metric: "99.99% Stream Sync",
+        healthStatus: "healthy",
+        storyNarrative: "Bridges legacy telecom G.711 RTP to bidirectional Opus WebRTC streams with zero packet loss.",
+      },
+    },
+
+    // Phase 2: AI Voice Orchestration & VAD
+    {
+      id: "v_agent",
+      type: "card",
+      position: { x: 580, y: 205 },
+      data: {
+        title: "3. Worxpertise Voice Agent",
+        subtitle: "Real-Time Orchestration & VAD",
+        accent: "green",
+        width: 240,
+        height: 90,
+        glow: true,
+        icon: "🤖",
+        chapter: "Phase 2: Voice Orchestration & VAD",
+        chapterIndex: 2,
+        metric: "<65ms VAD Cutoff",
+        healthStatus: "healthy",
+        storyNarrative: "Core Worxpertise engine monitors speech boundaries, interrupts gracefully, and coordinates AI microservices.",
+      },
+    },
+
+    // Phase 3: Real-Time Intelligence & Speech
+    {
+      id: "v_stt",
+      type: "card",
+      position: { x: 880, y: 90 },
+      data: {
+        title: "4. Deepgram Real-Time STT",
+        subtitle: "Fast streaming speech transcription",
+        accent: "neutral",
+        width: 230,
+        height: 90,
+        glow: true,
+        icon: "🎙️",
+        chapter: "Phase 3: Real-Time Intelligence & Speech",
+        chapterIndex: 3,
+        metric: "120ms Fast-STT",
+        healthStatus: "healthy",
+        storyNarrative: "Nova-2 streaming models transcribe spoken caller words with 98.2% Indian and US English accent precision.",
+      },
+    },
+    {
+      id: "v_llm",
+      type: "card",
+      position: { x: 1170, y: 90 },
+      data: {
+        title: "5. LLM Reasoning Engine",
+        subtitle: "Intent classification & tool routing",
+        accent: "amber",
+        width: 230,
+        height: 90,
+        glow: true,
+        icon: "🧠",
+        chapter: "Phase 3: Real-Time Intelligence & Speech",
+        chapterIndex: 3,
+        metric: "99.1% Intent Acc",
+        healthStatus: "healthy",
+        storyNarrative: "Zero-shot domain prompt reasoning matches customer intent and invokes enterprise CRM tools in parallel.",
+      },
+    },
+    {
+      id: "v_tts",
+      type: "card",
+      position: { x: 1460, y: 90 },
+      data: {
+        title: "6. Cartesia Real-Time TTS",
+        subtitle: "Low-latency voice packet generation",
+        accent: "green",
+        width: 230,
+        height: 90,
+        glow: true,
+        icon: "🔊",
+        chapter: "Phase 3: Real-Time Intelligence & Speech",
+        chapterIndex: 3,
+        metric: "<85ms First-Byte",
+        healthStatus: "healthy",
+        storyNarrative: "Generates expressive, natural-sounding voice response packets streamed straight to caller's ear.",
+      },
+    },
+
+    // Phase 4: Analytics, Escalation & CRM Delivery
+    {
+      id: "v_esc",
+      type: "decision",
+      position: { x: 880, y: 310 },
+      data: {
+        title: "Transfer Needed?",
+        subtitle: "Sentiment / complex query evaluation",
+        accent: "amber",
+        width: 140,
+        height: 140,
+        glow: true,
+        chapter: "Phase 4: Analytics & Escalation",
+        chapterIndex: 4,
+        metric: "88% Autonomous Rate",
+        healthStatus: "healthy",
+        storyNarrative: "Real-time sentiment analyzer and confidence threshold evaluate if human specialist assistance is required.",
+      },
+    },
+    {
+      id: "v_human",
+      type: "card",
+      position: { x: 1170, y: 320 },
+      data: {
+        title: "7A. Human Agent Transfer",
+        subtitle: "Warm SIP transfer with caller context",
+        accent: "pink",
+        width: 230,
+        height: 90,
+        glow: true,
+        icon: "👩‍💼",
+        chapter: "Phase 4: Analytics & Escalation",
+        chapterIndex: 4,
+        metric: "<3s Warm Transfer",
+        healthStatus: "healthy",
+        storyNarrative: "Warm SIP referral transfers the call with live transcript pre-loaded on the agent's CRM screen.",
+      },
+    },
+    {
+      id: "v_db",
+      type: "database",
+      position: { x: 1460, y: 310 },
+      data: {
+        title: "7B. PostgreSQL Analytics",
+        subtitle: "Audio recordings, transcripts & CSAT",
+        accent: "blue",
+        width: 200,
+        height: 85,
+        glow: true,
+        chapter: "Phase 4: Analytics & Escalation",
+        chapterIndex: 4,
+        metric: "100% HIPAA/SOC2",
+        healthStatus: "healthy",
+        storyNarrative: "Securely logs dual-channel audio, token usage, latency percentiles, and AI conversation analytics.",
+      },
+    },
+    {
+      id: "v_webhook",
+      type: "card",
+      position: { x: 1730, y: 320 },
+      data: {
+        title: "8. Post-Call Webhook",
+        subtitle: "Dispatch structured event to CRM",
+        accent: "green",
+        width: 220,
+        height: 90,
+        glow: true,
+        icon: "🔗",
+        chapter: "Phase 4: Analytics & Escalation",
+        chapterIndex: 4,
+        metric: "<200ms Webhook SLA",
+        healthStatus: "healthy",
+        storyNarrative: "Dispatches automated disposition, CRM ticket resolution, and NPS telemetry to client enterprise APIs.",
+      },
+    },
+  ];
+
+  const edges: FlowEdge[] = [
+    edge("e_v1", "v_sip", "v_bridge", "#60a5fa", "dots", "SIP INVITE"),
+    edge("e_v2", "v_bridge", "v_agent", "#60a5fa", "dots", "WebRTC Audio"),
+    edge("e_v3_stt", "v_agent", "v_stt", "#60a5fa", "dots", "Audio Stream"),
+    edge("e_v4_llm", "v_stt", "v_llm", "#a78bfa", "dots", "Transcript"),
+    edge("e_v5_tts", "v_llm", "v_tts", "#f59e0b", "dots", "AI Tokens"),
+    edge("e_v6_bot", "v_tts", "v_agent", "#10b981", "dots", "Synthetic Voice"),
+    edge("e_v3_esc", "v_agent", "v_esc", "#fbbf24", "dots"),
+    edge("e_vesc_yes", "v_esc", "v_human", "#f43f5e", "dots", "Yes (Escalate)"),
+    edge("e_vesc_no", "v_esc", "v_db", "#10b981", "dots", "No (Autonomous)"),
+    edge("e_vdb_hook", "v_db", "v_webhook", "#10b981", "dots", "Delivery"),
+  ];
+
+  return {
+    id: `ai-voice-storyline-${now}`,
+    name: "Worxpertise AI Voice Platform (Storyline Pitch Edition)",
+    createdAt: now,
+    updatedAt: now,
+    nodes,
+    edges,
+    theme: "dark",
+  };
+}
+
 // 8. Intelligent Call Center ACD & Skill Routing
 export function buildAcdRoutingTemplate(): Diagram {
   const now = Date.now();
@@ -520,6 +744,15 @@ export const TEMPLATE_CATALOG: TemplateMeta[] = [
     icon: "🎙️",
     nodeCount: 10,
     build: buildAiVoicePlatformTemplate,
+  },
+  {
+    id: "template-ai-voice-storyline",
+    name: "Worxpertise AI Voice Platform (Storyline Pitch Edition)",
+    category: "AI & Telecom",
+    description: "Executive presentation template with 4 structured story chapters (Ingress, Orchestration, Intelligence, Analytics) & client pitch metrics.",
+    icon: "📑",
+    nodeCount: 10,
+    build: buildAiVoicePlatformStorylineTemplate,
   },
   {
     id: "template-acd-routing",

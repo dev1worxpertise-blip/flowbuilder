@@ -121,6 +121,9 @@ export interface NodeData {
   borderStyle?: LineStyle; // optional: solid or dashed for group containers
   healthStatus?: NodeHealthStatus; // optional: healthy | warning | down | pending
   metric?: string; // optional: e.g. "18ms", "99.9%", "1.2k rps"
+  chapter?: string; // optional: narrative chapter title e.g. "Phase 1: Ingress & Media Transport"
+  chapterIndex?: number; // optional: chapter index (1-based)
+  storyNarrative?: string; // optional: executive pitch talking points for presentation mode
   webhookConfig?: NodeWebhookConfig; // optional: live API webhook & synthetic probe config
   icon?: string; // optional: an emoji, or an image/data URL shown on the card
   iconify?: string; // optional: an Iconify icon name (e.g. "mdi:rocket-launch"); takes priority over `icon`
@@ -156,6 +159,7 @@ export interface FlowEdge {
   targetHandle?: string | null;
   type: "animated";
   data: EdgeData;
+  style?: React.CSSProperties;
 }
 
 export interface CanvasColorPreset {

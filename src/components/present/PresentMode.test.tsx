@@ -88,20 +88,7 @@ describe("PresentMode", () => {
     expect(screen.queryByText(/Laser Pointer Active/i)).not.toBeInTheDocument();
   });
 
-  test("toggles depth-of-field focus mode via button and hotkey D", () => {
-    render(<PresentMode onExit={vi.fn()} />);
 
-    const focusBtn = screen.getByTitle(/Depth-of-Field Focus Active/i);
-    expect(focusBtn).toBeInTheDocument();
-
-    // Toggle focus off via hotkey D
-    fireEvent.keyDown(window, { key: "d" });
-    expect(screen.getByTitle(/Enable Depth-of-Field Focus/i)).toBeInTheDocument();
-
-    // Toggle focus back on via button
-    fireEvent.click(screen.getByTitle(/Enable Depth-of-Field Focus/i));
-    expect(screen.getByTitle(/Depth-of-Field Focus Active/i)).toBeInTheDocument();
-  });
 
   test("renders chapter storyline progress pills and jumps between chapters", () => {
     render(<PresentMode onExit={vi.fn()} />);

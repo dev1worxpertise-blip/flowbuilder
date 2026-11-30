@@ -46,6 +46,8 @@ diagramsRouter.get("/", async (req: AuthRequest, res: Response): Promise<void> =
       select: {
         id: true,
         name: true,
+        nodes: true,
+        edges: true,
         theme: true,
         thumbnail: true,
         isPublic: true,

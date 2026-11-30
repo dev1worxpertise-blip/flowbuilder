@@ -119,7 +119,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [laserActive, setLaserActive] = useState(false);
-  const [focusMode, setFocusMode] = useState(true);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isSimulating = useSimulationStore((s) => s.isActive);
@@ -331,10 +330,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
         setLaserActive((l) => !l);
         return;
       }
-      if (e.key === "d" || e.key === "D") {
-        setFocusMode((f) => !f);
-        return;
-      }
       if (e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
         if (steps.length > 0) {
@@ -369,27 +364,16 @@ function PresentContent({ onExit }: { onExit: () => void }) {
     return () => window.removeEventListener("keydown", handleKey);
   }, [handleExit, steps.length, laserActive]);
 
-  // Dynamic styled edges with flow speed multiplier & Depth-of-Field focus
+  // Dynamic styled edges with flow speed multiplier
   const edges = useMemo(() => {
     if (!diagram) return [];
-    const activeNodeId = tourActive && currentStep ? currentStep.node.id : null;
 
     return diagram.edges.map((e) => {
-      const isConnectedToActive =
-        activeNodeId && (e.source === activeNodeId || e.target === activeNodeId);
-
-      const baseOpacity =
-        focusMode && tourActive && !isSimulating && activeNodeId
-          ? isConnectedToActive
-            ? 1
-            : 0.15
-          : 1;
-
       if (!playing) {
         return {
           ...e,
           data: { ...e.data, animation: "none" as const },
-          style: { ...((e as any).style || {}), opacity: baseOpacity, transition: "opacity 350ms ease" },
+          style: { ...((e as any).style || {}), opacity: 1 },
         };
       }
 
@@ -407,82 +391,36 @@ function PresentContent({ onExit }: { onExit: () => void }) {
         },
         style: {
           ...((e as any).style || {}),
-          opacity: baseOpacity,
-          transition: "opacity 350ms ease",
+          opacity: 1,
         },
       };
     });
-  }, [diagram, playing, speedMultiplier, focusMode, tourActive, currentStep, isSimulating]);
+  }, [diagram, playing, speedMultiplier]);
 
-  // Depth-of-Field Focus: Active node illuminated, non-active dimmed and subtly blurred
+  // High-contrast executive presentation nodes: Active node spotlighted, all nodes crisp
   const nodes = useMemo(() => {
     if (!diagram) return [];
     const activeNodeId = tourActive && currentStep ? currentStep.node.id : null;
 
-    // Set of node IDs directly connected to active node
-    const connectedNodeIds = new Set<string>();
-    if (activeNodeId) {
-      for (const e of diagram.edges) {
-        if (e.source === activeNodeId) connectedNodeIds.add(e.target);
-        if (e.target === activeNodeId) connectedNodeIds.add(e.source);
-      }
-    }
-
     return diagram.nodes.map((n: any) => {
       const isActive = n.id === activeNodeId;
-      const isConnected = connectedNodeIds.has(n.id);
 
-      if (focusMode && tourActive && !isSimulating && activeNodeId) {
-        let opacity = 0.22;
-        let filter = "blur(1.5px)";
-        let zIndex = n.type === "group" ? -1 : 0;
-        let transform = "scale(1)";
-
-        if (isActive) {
-          opacity = 1;
-          filter = "drop-shadow(0 0 24px rgba(192, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(255, 60, 60, 0.35))";
-          zIndex = 50;
-          transform = "scale(1.025)";
-        } else if (isConnected) {
-          opacity = 0.65;
-          filter = "none";
-          zIndex = 25;
-        } else if (n.type === "group") {
-          opacity = isDark ? 0.3 : 0.4;
-          filter = "none";
-          zIndex = -1;
-        }
-
-        return {
-          ...n,
-          zIndex,
-          className: `${n.className || ""} ${isActive ? "react-flow__node-present-active" : ""}`.trim(),
-          style: {
-            ...(n.style || {}),
-            opacity,
-            filter,
-            transform,
-            transition:
-              "opacity 350ms cubic-bezier(0.4, 0, 0.2, 1), filter 350ms cubic-bezier(0.4, 0, 0.2, 1), transform 350ms cubic-bezier(0.4, 0, 0.2, 1)",
-          },
-        };
-      }
-
-      // Default state when Focus Mode is off or in Free Explore
       return {
         ...n,
-        zIndex: isActive ? 40 : n.type === "group" ? -1 : 0,
+        zIndex: isActive ? 50 : n.type === "group" ? -1 : 0,
         className: `${n.className || ""} ${isActive ? "react-flow__node-present-active" : ""}`.trim(),
         style: {
           ...(n.style || {}),
           opacity: 1,
-          filter: "none",
-          transform: "scale(1)",
-          transition: "opacity 250ms ease, filter 250ms ease, transform 250ms ease",
+          filter: isActive
+            ? "drop-shadow(0 0 22px rgba(192, 0, 0, 0.5)) drop-shadow(0 0 8px rgba(255, 60, 60, 0.4))"
+            : "none",
+          transform: isActive ? "scale(1.025)" : "scale(1)",
+          transition: "transform 250ms ease, filter 250ms ease",
         },
       };
     });
-  }, [diagram, tourActive, currentStep, focusMode, isSimulating, isDark]);
+  }, [diagram, tourActive, currentStep]);
 
   const bounds = useMemo(() => diagramBounds(diagram?.nodes ?? []), [diagram]);
 
@@ -644,24 +582,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
           >
             <span>↺</span>
             <span className="hidden 2xl:inline ml-0.5">Reset</span>
-          </button>
-
-          {/* Depth-of-Field Focus Mode Toggle */}
-          <button
-            onClick={() => setFocusMode((f) => !f)}
-            className={`rounded-lg px-2 py-1 text-xs font-semibold border transition flex items-center gap-1 shrink-0 ${
-              focusMode && tourActive && !isSimulating
-                ? isDark
-                  ? "border-[#c00000] bg-[#c00000]/20 text-white shadow-xs"
-                  : "border-[#c00000] bg-rose-50 text-[#c00000] shadow-xs"
-                : isDark
-                ? "border-[#232c3d] bg-[#151b27] text-slate-300 hover:border-slate-500"
-                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 shadow-xs"
-            }`}
-            title={focusMode ? "Depth-of-Field Focus Active (Press D)" : "Enable Depth-of-Field Focus (Press D)"}
-          >
-            <span>🎭</span>
-            <span className="hidden 2xl:inline">Focus</span>
           </button>
 
           {/* Glowing Laser Pointer Mode Toggle */}
@@ -1025,28 +945,54 @@ function PresentContent({ onExit }: { onExit: () => void }) {
                   </div>
                 </div>
 
-                {/* Progress Dot Trail */}
-                <div className={`flex items-center justify-center gap-1 mt-2 pt-1.5 border-t ${
-                  isDark ? "border-[#232c3d]" : "border-slate-100"
-                }`}>
-                  {steps.map((st, i) => (
-                    <button
-                      key={st.node.id}
-                      onClick={() => {
-                        setStepIndex(i);
+                {/* Progress Indicator: Dot Trail for <= 20 steps, Sleek Seekable Bar for > 20 steps */}
+                {steps.length <= 20 ? (
+                  <div className={`flex items-center justify-center gap-1 mt-2 pt-1.5 border-t ${
+                    isDark ? "border-[#232c3d]" : "border-slate-100"
+                  }`}>
+                    {steps.map((st, i) => (
+                      <button
+                        key={st.node.id}
+                        onClick={() => {
+                          setStepIndex(i);
+                          setAutoProgress(0);
+                        }}
+                        className={`h-1.5 rounded-full transition-all ${
+                          i === stepIndex
+                            ? "w-5 bg-[#c00000] shadow-sm shadow-[#c00000]/50"
+                            : isDark
+                            ? "w-1.5 bg-slate-800 hover:bg-slate-600"
+                            : "w-1.5 bg-slate-200 hover:bg-slate-400"
+                        }`}
+                        title={`Jump to step ${i + 1}: ${String((st.node.data as any)?.title || st.node.id)}`}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className={`mt-2 pt-1.5 border-t flex items-center gap-2.5 ${
+                    isDark ? "border-[#232c3d]" : "border-slate-100"
+                  }`}>
+                    <div
+                      className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden cursor-pointer"
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const clickX = e.clientX - rect.left;
+                        const pct = Math.max(0, Math.min(1, clickX / rect.width));
+                        setStepIndex(Math.min(steps.length - 1, Math.floor(pct * steps.length)));
                         setAutoProgress(0);
                       }}
-                      className={`h-1.5 rounded-full transition-all ${
-                        i === stepIndex
-                          ? "w-5 bg-[#c00000] shadow-sm shadow-[#c00000]/50"
-                          : isDark
-                          ? "w-1.5 bg-slate-800 hover:bg-slate-600"
-                          : "w-1.5 bg-slate-200 hover:bg-slate-400"
-                      }`}
-                      title={`Jump to step ${i + 1}: ${String((st.node.data as any)?.title || st.node.id)}`}
-                    />
-                  ))}
-                </div>
+                      title="Click anywhere along progress bar to seek"
+                    >
+                      <div
+                        className="h-full bg-gradient-to-r from-[#c00000] to-[#ff4040] rounded-full transition-all duration-200"
+                        style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-[#c00000] dark:text-[#ff4040] shrink-0">
+                      {Math.round(((stepIndex + 1) / steps.length) * 100)}%
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>

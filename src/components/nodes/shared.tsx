@@ -84,16 +84,33 @@ export function SimulationBadges({ id }: { id: string }) {
   );
 }
 
-/** Spotlight search glowing highlight when node is found & focused */
+/** Spotlight search & Call CX live glowing highlight when node is active */
 export function SpotlightHighlight({ id }: { id: string }) {
   const isHighlighted = useEditorStore((s) => s.highlightedNodeId === id);
+  const source = useEditorStore((s) => s.highlightSource);
+  const label = useEditorStore((s) => s.highlightLabel);
   if (!isHighlighted) return null;
+
+  const isCallCx = source === "call-cx";
 
   return (
     <>
-      <div className="pointer-events-none absolute -inset-2 rounded-2xl ring-4 ring-amber-400 ring-offset-2 ring-offset-gray-950 animate-pulse shadow-[0_0_35px_rgba(251,191,36,0.9)] z-30" />
-      <div className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-gray-950 shadow-2xl z-30 whitespace-nowrap flex items-center gap-1.5 animate-bounce">
-        <span>🔍</span> FOUND NODE
+      <div
+        className={`pointer-events-none absolute -inset-2 rounded-2xl ring-4 ring-offset-2 ring-offset-gray-950 animate-pulse z-30 transition-all ${
+          isCallCx
+            ? "ring-sky-400 shadow-[0_0_35px_rgba(56,189,248,0.9)]"
+            : "ring-amber-400 shadow-[0_0_35px_rgba(251,191,36,0.9)]"
+        }`}
+      />
+      <div
+        className={`pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-wider shadow-2xl z-30 whitespace-nowrap flex items-center gap-1.5 animate-bounce ${
+          isCallCx
+            ? "bg-sky-400 text-slate-950 border border-sky-200"
+            : "bg-amber-400 text-gray-950"
+        }`}
+      >
+        <span>{isCallCx ? "🎧" : "🔍"}</span>
+        <span>{label || (isCallCx ? "ACTIVE CALL STEP" : "FOUND NODE")}</span>
       </div>
     </>
   );

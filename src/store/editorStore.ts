@@ -97,8 +97,10 @@ interface EditorState {
 
   // Search & Spotlight Highlight
   highlightedNodeId: string | null;
-  setHighlightedNodeId: (id: string | null) => void;
-  flashNode: (id: string, durationMs?: number) => void;
+  highlightSource: "search" | "call-cx" | null;
+  highlightLabel: string | null;
+  setHighlightedNodeId: (id: string | null, source?: "search" | "call-cx", label?: string) => void;
+  flashNode: (id: string, durationMs?: number, source?: "search" | "call-cx", label?: string) => void;
 
   // Multi-Node Alignment & Distribution
   selectionBounds: {
@@ -178,12 +180,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setShowInspector: (show) => set({ showInspector: show }),
 
   highlightedNodeId: null,
-  setHighlightedNodeId: (id) => set({ highlightedNodeId: id }),
-  flashNode: (id, durationMs = 2500) => {
-    set({ highlightedNodeId: id });
+  highlightSource: null,
+  highlightLabel: null,
+  setHighlightedNodeId: (id, source = "search", label) =>
+    set({
+      highlightedNodeId: id,
+      highlightSource: id ? source : null,
+      highlightLabel: id ? label || null : null,
+    }),
+  flashNode: (id, durationMs = 2500, source = "search", label) => {
+    set({
+      highlightedNodeId: id,
+      highlightSource: source,
+      highlightLabel: label || null,
+    });
     setTimeout(() => {
       if (get().highlightedNodeId === id) {
-        set({ highlightedNodeId: null });
+        set({
+          highlightedNodeId: null,
+          highlightSource: null,
+          highlightLabel: null,
+        });
       }
     }, durationMs);
   },

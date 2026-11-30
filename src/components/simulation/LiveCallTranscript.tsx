@@ -1,7 +1,55 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranscriptStore } from "../../store/transcriptStore";
+import { useEditorStore } from "../../store/editorStore";
 import { CALL_SCENARIOS, type TranscriptMessage } from "../../data/callScenarios";
 import { speakStep, stopSpeech } from "../../lib/audioEngine";
+import type { FlowNode } from "../../types";
+
+function findMatchingNodeId(
+  nodes: FlowNode[] | undefined,
+  triggerKeywords: string[]
+): { id: string; label: string } | null {
+  if (!nodes || nodes.length === 0 || !triggerKeywords || triggerKeywords.length === 0) {
+    return null;
+  }
+
+  const normalizedKeywords = triggerKeywords.map((k) => k.toLowerCase().trim());
+  let bestMatch: { node: FlowNode; score: number } | null = null;
+
+  for (const node of nodes) {
+    if (node.type === "group") continue;
+
+    const title = String((node.data as any)?.title || (node.data as any)?.label || "").toLowerCase();
+    const subtitle = String((node.data as any)?.subtitle || "").toLowerCase();
+    const id = node.id.toLowerCase();
+
+    let score = 0;
+    for (const kw of normalizedKeywords) {
+      if (title.includes(kw)) {
+        score += 10;
+      } else if (subtitle.includes(kw)) {
+        score += 5;
+      } else if (id.includes(kw)) {
+        score += 2;
+      }
+    }
+
+    if (score > 0 && (!bestMatch || score > bestMatch.score)) {
+      bestMatch = { node, score };
+    }
+  }
+
+  if (bestMatch) {
+    const matchedLabel = String(
+      (bestMatch.node.data as any)?.title ||
+      (bestMatch.node.data as any)?.label ||
+      bestMatch.node.id
+    );
+    return { id: bestMatch.node.id, label: matchedLabel };
+  }
+
+  return null;
+}
 
 export function LiveCallTranscript() {
   const isOpen = useTranscriptStore((s) => s.isOpen);
@@ -29,6 +77,11 @@ export function LiveCallTranscript() {
   const injectInteractiveCustomerMessage = useTranscriptStore((s) => s.injectInteractiveCustomerMessage);
   const exportTranscriptAsText = useTranscriptStore((s) => s.exportTranscriptAsText);
 
+  // Diagram & Architecture Sync Highlighting
+  const diagram = useEditorStore((s) => s.diagram);
+  const flashNode = useEditorStore((s) => s.flashNode);
+  const [canvasSyncEnabled, setCanvasSyncEnabled] = useState(true);
+
   const [customerInput, setCustomerInput] = useState("");
   const [isCopied, setIsCopied] = useState(false);
   const [showMetrics, setShowMetrics] = useState(false);
@@ -36,6 +89,30 @@ export function LiveCallTranscript() {
   const scenario = getActiveScenario();
   const revealedMessages = getRevealedMessages();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Trigger glowing architecture node pulse matching message
+  const triggerNodeHighlight = useCallback(
+    (msg: TranscriptMessage) => {
+      if (!canvasSyncEnabled || !diagram || !msg.triggerNodeKeywords?.length) return;
+      const match = findMatchingNodeId(diagram.nodes, msg.triggerNodeKeywords);
+      if (match) {
+        flashNode(match.id, 3500, "call-cx", match.label);
+      }
+    },
+    [canvasSyncEnabled, diagram, flashNode]
+  );
+
+  // Auto-highlight latest message in Live Sync mode
+  const prevRevealedCountRef = useRef(0);
+  useEffect(() => {
+    if (viewMode === "live" && revealedMessages.length > prevRevealedCountRef.current) {
+      const latestMsg = revealedMessages[revealedMessages.length - 1];
+      if (latestMsg) {
+        triggerNodeHighlight(latestMsg);
+      }
+    }
+    prevRevealedCountRef.current = revealedMessages.length;
+  }, [revealedMessages, viewMode, triggerNodeHighlight]);
 
   // Abort control for playing demo
   const abortRef = useRef(false);
@@ -110,6 +187,7 @@ export function LiveCallTranscript() {
     setCustomerInput("");
     setViewMode("full");
     const { botMessage } = injectInteractiveCustomerMessage(text.trim(), formatTime(seconds));
+    triggerNodeHighlight(botMessage);
     speakStep("Worxpertise AI Bot", botMessage.text, {
       onStart: () => setSpeakingMessageId(botMessage.id),
       onEnd: () => setSpeakingMessageId(null),
@@ -137,6 +215,7 @@ export function LiveCallTranscript() {
   const playSingleMessage = (msg: TranscriptMessage) => {
     stopDemoImmediately();
     setSpeakingMessageId(msg.id);
+    triggerNodeHighlight(msg);
     const speaker =
       msg.sender === "customer"
         ? scenario.caller.name
@@ -166,6 +245,7 @@ export function LiveCallTranscript() {
       if (abortRef.current) break;
       const msg = scenario.messages[i];
       setSpeakingMessageId(msg.id);
+      triggerNodeHighlight(msg);
 
       const speaker =
         msg.sender === "customer"
@@ -249,6 +329,22 @@ export function LiveCallTranscript() {
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            onClick={() => setCanvasSyncEnabled((s) => !s)}
+            className={`rounded-lg px-2 py-1 text-[10px] font-bold border transition flex items-center gap-1 cursor-pointer ${
+              canvasSyncEnabled
+                ? "bg-sky-600 border-sky-400 text-white shadow-xs"
+                : "border-gray-700 bg-gray-800/80 text-gray-400 hover:text-white"
+            }`}
+            title={
+              canvasSyncEnabled
+                ? "Architecture Canvas Node Sync Active (Click to disable)"
+                : "Enable Architecture Canvas Node Sync"
+            }
+          >
+            <span>📍</span>
+            <span>Sync</span>
+          </button>
           <button
             onClick={() => setShowMetrics((m) => !m)}
             className={`rounded-lg px-2 py-1 text-[10px] font-bold border transition flex items-center gap-1 cursor-pointer ${
@@ -542,9 +638,11 @@ export function LiveCallTranscript() {
           </div>
         ) : (
           displayedMessages.map((msg) => {
+            const matchedNode = findMatchingNodeId(diagram?.nodes, msg.triggerNodeKeywords);
+
             if (msg.sender === "system") {
               return (
-                <div key={msg.id} className="flex justify-center my-1 animate-in fade-in duration-200">
+                <div key={msg.id} className="flex flex-col items-center my-1 animate-in fade-in duration-200">
                   <div className="rounded-lg border border-gray-800 bg-gray-900/90 px-2.5 py-1 text-center max-w-[92%] shadow-xs">
                     <p className="text-[10px] font-mono text-emerald-400 leading-tight">
                       ⚡ {msg.text}
@@ -555,6 +653,17 @@ export function LiveCallTranscript() {
                       </p>
                     )}
                   </div>
+                  {matchedNode && (
+                    <button
+                      type="button"
+                      onClick={() => flashNode(matchedNode.id, 3500, "call-cx", matchedNode.label)}
+                      className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-sky-950/70 border border-sky-500/40 px-1.5 py-0.5 text-[8.5px] font-mono text-sky-300 hover:bg-sky-900/90 hover:border-sky-400 transition cursor-pointer"
+                      title={`Highlight "${matchedNode.label}" on architecture canvas`}
+                    >
+                      <span>📍</span>
+                      <span className="truncate max-w-[150px]">{matchedNode.label}</span>
+                    </button>
+                  )}
                 </div>
               );
             }
@@ -615,6 +724,18 @@ export function LiveCallTranscript() {
                 >
                   {msg.text}
                 </div>
+
+                {matchedNode && (
+                  <button
+                    type="button"
+                    onClick={() => flashNode(matchedNode.id, 3500, "call-cx", matchedNode.label)}
+                    className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-sky-950/70 border border-sky-500/40 px-1.5 py-0.5 text-[8.5px] font-mono text-sky-300 hover:bg-sky-900/90 hover:border-sky-400 transition cursor-pointer"
+                    title={`Highlight "${matchedNode.label}" on architecture canvas`}
+                  >
+                    <span>📍</span>
+                    <span className="truncate max-w-[150px]">{matchedNode.label}</span>
+                  </button>
+                )}
               </div>
             );
           })

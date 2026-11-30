@@ -8,6 +8,7 @@ export interface TemplateMeta {
   description: string;
   icon: string;
   nodeCount: number;
+  badge?: string;
   build: () => Diagram;
 }
 
@@ -751,6 +752,7 @@ export const TEMPLATE_CATALOG: TemplateMeta[] = [
     category: "AI & Telecom",
     description: "Executive presentation template with 4 structured story chapters (Ingress, Orchestration, Intelligence, Analytics) & client pitch metrics.",
     icon: "📑",
+    badge: "Storyline Pitch",
     nodeCount: 10,
     build: buildAiVoicePlatformStorylineTemplate,
   },

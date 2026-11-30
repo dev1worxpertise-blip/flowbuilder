@@ -10,6 +10,7 @@ import { useThemeStore } from "../../store/themeStore";
 import { UserMenu } from "../auth/UserMenu";
 import { AdminDashboard } from "../admin/AdminDashboard";
 import { TemplateModal } from "../templates/TemplateModal";
+import { buildAiVoicePlatformStorylineTemplate } from "../../templates/templates";
 
 export function Gallery({ onOpen }: { onOpen: (d: Diagram, present?: boolean) => void }) {
   const [items, setItems] = useState<Diagram[]>([]);
@@ -433,6 +434,49 @@ export function Gallery({ onOpen }: { onOpen: (d: Diagram, present?: boolean) =>
             )}
           </div>
 
+          {/* Featured Storyline Pitch Edition Banner */}
+          <div
+            className={`mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-all ${
+              isLight
+                ? "bg-rose-50/70 border-rose-200/90 text-slate-800"
+                : "bg-rose-950/20 border-rose-900/40 text-slate-200"
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#c00000] text-white text-base shrink-0 shadow-xs">
+                📑
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-[#c00000] dark:text-[#ff4040]">
+                    Featured Storyline Template:
+                  </span>
+                  <span className="text-xs font-extrabold truncate">
+                    Worxpertise AI Voice Platform (Storyline Pitch Edition)
+                  </span>
+                  <span className="rounded-full bg-[#c00000]/15 text-[#c00000] dark:text-[#ff4040] text-[10px] font-bold px-2 py-0.5 border border-[#c00000]/30">
+                    4 Story Chapters
+                  </span>
+                </div>
+                <p className={`text-[11px] mt-0.5 truncate ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                  PSTN Ingress, AI Voice Orchestration, Deepgram STT / Cartesia TTS, and Analytics / CRM Delivery.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => handleSelectTemplate(buildAiVoicePlatformStorylineTemplate())}
+                className="rounded-lg bg-[#c00000] hover:bg-[#a00000] active:scale-95 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition flex items-center gap-1"
+                title="Add Storyline Pitch Edition to My Workflows and open it"
+              >
+                <span>+ Add to My Workflows</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
           {/* Search & Sort Row */}
           <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-200/60 dark:border-slate-800">
             {/* Search Input */}
@@ -564,20 +608,37 @@ export function Gallery({ onOpen }: { onOpen: (d: Diagram, present?: boolean) =>
               >
                 Start with a blank canvas
               </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-                className={`mt-2.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition flex items-center gap-1 ${
-                  isLight
-                    ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#c00000] hover:text-[#c00000] hover:bg-white"
-                    : "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-[#c00000] hover:text-white"
-                }`}
-              >
-                <span>📂</span> Import JSON File
-              </button>
+              <div className="flex items-center gap-1.5 mt-2.5 flex-wrap justify-center">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsTemplateModalOpen(true);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition flex items-center gap-1 ${
+                    isLight
+                      ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#c00000] hover:text-[#c00000] hover:bg-white"
+                      : "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-[#c00000] hover:text-white"
+                  }`}
+                  title="Browse pre-built workflow templates"
+                >
+                  <span>📋</span> Templates
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition flex items-center gap-1 ${
+                    isLight
+                      ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-[#c00000] hover:text-[#c00000] hover:bg-white"
+                      : "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-[#c00000] hover:text-white"
+                  }`}
+                >
+                  <span>📂</span> Import JSON
+                </button>
+              </div>
             </div>
 
             {/* Diagram Items */}

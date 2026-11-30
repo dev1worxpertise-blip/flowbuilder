@@ -106,7 +106,12 @@ export function TemplateModal({
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-800/70 text-2xl border border-gray-700/60 shadow-inner group-hover:scale-105 transition">
                     {template.icon}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {template.badge && (
+                      <span className="rounded-full bg-[#c00000] text-white px-2 py-0.5 text-[10px] font-bold shadow-xs">
+                        ⭐ {template.badge}
+                      </span>
+                    )}
                     <span className="rounded-full bg-sky-950/60 border border-sky-800/60 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
                       {template.category}
                     </span>

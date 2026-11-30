@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+﻿import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -22,7 +22,6 @@ import { useTranscriptStore } from "../../store/transcriptStore";
 import { LiveCallTranscript } from "../simulation/LiveCallTranscript";
 import { useSimulationStore } from "../../store/simulationStore";
 import { HEALTH_STATUS_CONFIG, type NodeHealthStatus } from "../../types";
-import { LaserPointer } from "./LaserPointer";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -118,8 +117,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
   const [autoProgress, setAutoProgress] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [laserActive, setLaserActive] = useState(false);
-  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isSimulating = useSimulationStore((s) => s.isActive);
   const startSimulation = useSimulationStore((s) => s.startSimulation);
@@ -142,71 +139,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
   }, [diagram]);
 
   const currentStep = steps[stepIndex];
-
-  // Storyline Chapters / Phases grouping
-  interface ChapterInfo {
-    id: string;
-    title: string;
-    firstStepIndex: number;
-    stepCount: number;
-  }
-
-  const chapters: ChapterInfo[] = useMemo(() => {
-    if (!steps || steps.length === 0) return [];
-    const list: ChapterInfo[] = [];
-    const seenTitles = new Map<string, number>();
-
-    steps.forEach((step, idx) => {
-      const explicitChapter = (step.node.data as any)?.chapter as string | undefined;
-      const chapterTitle =
-        explicitChapter ||
-        (() => {
-          if (steps.length <= 4) return `Phase ${idx + 1}`;
-          const q = Math.min(3, Math.floor((idx / steps.length) * 4));
-          const names = [
-            "Phase 1: Ingestion & Ingress",
-            "Phase 2: Core Processing & Logic",
-            "Phase 3: Decision & Execution",
-            "Phase 4: Analytics & Persistence",
-          ];
-          return names[q];
-        })();
-
-      if (!seenTitles.has(chapterTitle)) {
-        seenTitles.set(chapterTitle, list.length);
-        list.push({
-          id: `ch-${list.length + 1}`,
-          title: chapterTitle,
-          firstStepIndex: idx,
-          stepCount: 1,
-        });
-      } else {
-        const itemIdx = seenTitles.get(chapterTitle)!;
-        list[itemIdx].stepCount += 1;
-      }
-    });
-
-    return list;
-  }, [steps]);
-
-  // Find the active chapter for current step
-  const currentChapter = useMemo(() => {
-    if (!chapters || chapters.length === 0 || !currentStep) return null;
-    let found = chapters[0];
-    for (const ch of chapters) {
-      if (stepIndex >= ch.firstStepIndex) {
-        found = ch;
-      } else {
-        break;
-      }
-    }
-    return found;
-  }, [chapters, stepIndex, currentStep]);
-
-  const currentChapterIndex = useMemo(() => {
-    if (!currentChapter) return 0;
-    return chapters.findIndex((c) => c.id === currentChapter.id);
-  }, [chapters, currentChapter]);
 
   // Play contextual sound and voice narration when tour step changes (when not in simulation mode)
   useEffect(() => {
@@ -319,15 +251,7 @@ function PresentContent({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (laserActive) {
-          setLaserActive(false);
-          return;
-        }
         handleExit();
-        return;
-      }
-      if (e.key === "l" || e.key === "L") {
-        setLaserActive((l) => !l);
         return;
       }
       if (e.key === "ArrowRight" || e.key === " ") {
@@ -362,61 +286,41 @@ function PresentContent({ onExit }: { onExit: () => void }) {
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [handleExit, steps.length, laserActive]);
+  }, [onExit, steps.length]);
 
   // Dynamic styled edges with flow speed multiplier
   const edges = useMemo(() => {
     if (!diagram) return [];
-
     return diagram.edges.map((e) => {
-      if (!playing) {
+      if (!playing) return { ...e, data: { ...e.data, animation: "none" as const } };
+      if (speedMultiplier !== 1) {
+        const baseSpeed = Number((e.data as any)?.speed ?? 1);
         return {
           ...e,
-          data: { ...e.data, animation: "none" as const },
-          style: { ...((e as any).style || {}), opacity: 1 },
+          data: {
+            ...e.data,
+            speed: Math.min(5, Math.max(1, baseSpeed * speedMultiplier)),
+          },
         };
       }
-
-      const baseSpeed = Number((e.data as any)?.speed ?? 1);
-      const computedSpeed =
-        speedMultiplier !== 1
-          ? Math.min(5, Math.max(1, baseSpeed * speedMultiplier))
-          : baseSpeed;
-
-      return {
-        ...e,
-        data: {
-          ...e.data,
-          speed: computedSpeed,
-        },
-        style: {
-          ...((e as any).style || {}),
-          opacity: 1,
-        },
-      };
+      return e;
     });
   }, [diagram, playing, speedMultiplier]);
 
-  // High-contrast executive presentation nodes: Active node spotlighted, all nodes crisp
+  // Highlight active node without washing out other nodes
   const nodes = useMemo(() => {
     if (!diagram) return [];
     const activeNodeId = tourActive && currentStep ? currentStep.node.id : null;
 
     return diagram.nodes.map((n: any) => {
       const isActive = n.id === activeNodeId;
-
       return {
         ...n,
-        zIndex: isActive ? 50 : n.type === "group" ? -1 : 0,
+        zIndex: isActive ? 40 : n.type === "group" ? -1 : 0,
         className: `${n.className || ""} ${isActive ? "react-flow__node-present-active" : ""}`.trim(),
         style: {
           ...(n.style || {}),
-          opacity: 1,
-          filter: isActive
-            ? "drop-shadow(0 0 22px rgba(192, 0, 0, 0.5)) drop-shadow(0 0 8px rgba(255, 60, 60, 0.4))"
-            : "none",
-          transform: isActive ? "scale(1.025)" : "scale(1)",
-          transition: "transform 250ms ease, filter 250ms ease",
+          opacity: tourActive ? (isActive ? 1 : 0.88) : 1,
         },
       };
     });
@@ -584,22 +488,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
             <span className="hidden 2xl:inline ml-0.5">Reset</span>
           </button>
 
-          {/* Glowing Laser Pointer Mode Toggle */}
-          <button
-            onClick={() => setLaserActive((l) => !l)}
-            className={`rounded-lg px-2 py-1 text-xs font-semibold border transition flex items-center gap-1 shrink-0 ${
-              laserActive
-                ? "bg-[#c00000] border-[#ff4040] text-white shadow-md shadow-[#c00000]/40"
-                : isDark
-                ? "border-[#232c3d] bg-[#151b27] text-slate-300 hover:border-slate-500"
-                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 shadow-xs"
-            }`}
-            title={laserActive ? "Laser Pointer Active (Press L or Esc)" : "Enable Glowing Laser Pointer (Press L)"}
-          >
-            <span>🔴</span>
-            <span className="hidden 2xl:inline">Laser</span>
-          </button>
-
           {/* Theme Toggle (Worxpertise Light vs Dark) */}
           <button
             onClick={toggleTheme}
@@ -660,12 +548,7 @@ function PresentContent({ onExit }: { onExit: () => void }) {
       </div>
 
       {/* Main Canvas Area */}
-      <div ref={canvasContainerRef} className="flex-1 relative" key={restartKey}>
-        <LaserPointer
-          active={laserActive}
-          containerRef={canvasContainerRef}
-          onClose={() => setLaserActive(false)}
-        />
+      <div className="flex-1 relative" key={restartKey}>
         <ReactFlow
           nodes={nodes as any}
           edges={edges as any}
@@ -712,13 +595,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
                   : "border-slate-200 bg-white/95 text-slate-800 ring-slate-900/5 shadow-slate-300/40"
               }`}>
                 <div className="flex items-center gap-2">
-                  {currentChapter && (
-                    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-extrabold uppercase border ${
-                      isDark ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-amber-50 border-amber-200 text-amber-800"
-                    }`}>
-                      CH {currentChapterIndex + 1}
-                    </span>
-                  )}
                   <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider border ${
                     isDark
                       ? "bg-[#c00000]/15 border-[#c00000]/40 text-[#ff4040]"
@@ -777,59 +653,10 @@ function PresentContent({ onExit }: { onExit: () => void }) {
                   </div>
                 )}
 
-                {/* Chapter Storyline Phase Stepper */}
-                {chapters.length > 1 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 mb-2.5 border-b border-slate-200/50 dark:border-slate-800/80 scrollbar-none">
-                    {chapters.map((ch, idx) => {
-                      const isCurrentChapter = currentChapter?.id === ch.id;
-                      const isPastChapter = currentChapterIndex > idx;
-                      return (
-                        <button
-                          key={ch.id}
-                          onClick={() => {
-                            setStepIndex(ch.firstStepIndex);
-                            setAutoProgress(0);
-                          }}
-                          className={`group flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide transition shrink-0 border ${
-                            isCurrentChapter
-                              ? "bg-[#c00000] border-[#ff4040]/60 text-white shadow-xs shadow-[#c00000]/40"
-                              : isPastChapter
-                              ? isDark
-                                ? "bg-emerald-950/40 border-emerald-800/50 text-emerald-300 hover:bg-emerald-900/60"
-                                : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                              : isDark
-                              ? "bg-[#151b27] border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
-                              : "bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-200"
-                          }`}
-                          title={`Jump to ${ch.title} (Step ${ch.firstStepIndex + 1})`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${
-                            isCurrentChapter
-                              ? "bg-white animate-pulse"
-                              : isPastChapter
-                              ? "bg-emerald-400"
-                              : "bg-slate-400"
-                          }`} />
-                          <span className="truncate max-w-[130px]">{ch.title}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
                 <div className="flex items-center justify-between gap-3">
                   {/* Left: Info */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5 flex-wrap">
-                      {currentChapter && (
-                        <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider border ${
-                          isDark
-                            ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                            : "bg-amber-50 border-amber-200 text-amber-800"
-                        }`}>
-                          CH {currentChapterIndex + 1}/{chapters.length}
-                        </span>
-                      )}
+                    <div className="flex items-center gap-2 mb-0.5">
                       <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wider border ${
                         isDark
                           ? "bg-[#c00000]/15 border-[#c00000]/40 text-[#ff4040]"
@@ -864,18 +691,6 @@ function PresentContent({ onExit }: { onExit: () => void }) {
                     <h3 className={`text-sm font-extrabold truncate leading-tight ${isDark ? "text-white" : "text-slate-900"}`}>
                       {String((currentStep.node.data as any)?.title || (currentStep.node.data as any)?.label || currentStep.node.id)}
                     </h3>
-
-                    {/* Executive Storyline Narrative Talking Points */}
-                    {(currentStep.node.data as any)?.storyNarrative && (
-                      <div className={`mt-1.5 text-xs rounded-lg px-2.5 py-1 border leading-relaxed flex items-start gap-1.5 ${
-                        isDark
-                          ? "bg-slate-900/80 border-slate-800/80 text-slate-300"
-                          : "bg-slate-50 border-slate-200 text-slate-700"
-                      }`}>
-                        <span className="text-amber-500 shrink-0">💡</span>
-                        <span className="line-clamp-2">{(currentStep.node.data as any).storyNarrative}</span>
-                      </div>
-                    )}
                   </div>
 
                   {/* Right: Navigation Controls */}
@@ -945,54 +760,28 @@ function PresentContent({ onExit }: { onExit: () => void }) {
                   </div>
                 </div>
 
-                {/* Progress Indicator: Dot Trail for <= 20 steps, Sleek Seekable Bar for > 20 steps */}
-                {steps.length <= 20 ? (
-                  <div className={`flex items-center justify-center gap-1 mt-2 pt-1.5 border-t ${
-                    isDark ? "border-[#232c3d]" : "border-slate-100"
-                  }`}>
-                    {steps.map((st, i) => (
-                      <button
-                        key={st.node.id}
-                        onClick={() => {
-                          setStepIndex(i);
-                          setAutoProgress(0);
-                        }}
-                        className={`h-1.5 rounded-full transition-all ${
-                          i === stepIndex
-                            ? "w-5 bg-[#c00000] shadow-sm shadow-[#c00000]/50"
-                            : isDark
-                            ? "w-1.5 bg-slate-800 hover:bg-slate-600"
-                            : "w-1.5 bg-slate-200 hover:bg-slate-400"
-                        }`}
-                        title={`Jump to step ${i + 1}: ${String((st.node.data as any)?.title || st.node.id)}`}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className={`mt-2 pt-1.5 border-t flex items-center gap-2.5 ${
-                    isDark ? "border-[#232c3d]" : "border-slate-100"
-                  }`}>
-                    <div
-                      className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden cursor-pointer"
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const clickX = e.clientX - rect.left;
-                        const pct = Math.max(0, Math.min(1, clickX / rect.width));
-                        setStepIndex(Math.min(steps.length - 1, Math.floor(pct * steps.length)));
+                {/* Progress Dot Trail */}
+                <div className={`flex items-center justify-center gap-1 mt-2 pt-1.5 border-t ${
+                  isDark ? "border-[#232c3d]" : "border-slate-100"
+                }`}>
+                  {steps.map((st, i) => (
+                    <button
+                      key={st.node.id}
+                      onClick={() => {
+                        setStepIndex(i);
                         setAutoProgress(0);
                       }}
-                      title="Click anywhere along progress bar to seek"
-                    >
-                      <div
-                        className="h-full bg-gradient-to-r from-[#c00000] to-[#ff4040] rounded-full transition-all duration-200"
-                        style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-[#c00000] dark:text-[#ff4040] shrink-0">
-                      {Math.round(((stepIndex + 1) / steps.length) * 100)}%
-                    </span>
-                  </div>
-                )}
+                      className={`h-1.5 rounded-full transition-all ${
+                        i === stepIndex
+                          ? "w-5 bg-[#c00000] shadow-sm shadow-[#c00000]/50"
+                          : isDark
+                          ? "w-1.5 bg-slate-800 hover:bg-slate-600"
+                          : "w-1.5 bg-slate-200 hover:bg-slate-400"
+                      }`}
+                      title={`Jump to step ${i + 1}: ${String((st.node.data as any)?.title || st.node.id)}`}
+                    />
+                  ))}
+                </div>
               </div>
             )}
           </div>

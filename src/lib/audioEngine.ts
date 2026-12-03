@@ -292,7 +292,7 @@ export function speakStep(
   // Create clear, natural spoken sentence
   const cleanTitle = title.replace(/^\d+(\.\d+)?\s*/, "").replace(/[|•]/g, " ");
   let speechText = cleanTitle;
-  if (subtitle && subtitle.length > 2 && subtitle.length < 160) {
+  if (subtitle && subtitle.length > 2 && subtitle.length < 1000) {
     speechText += `. ${subtitle}`;
   }
 
@@ -300,17 +300,20 @@ export function speakStep(
   utterance.rate = options?.rate ?? 1.05; // Slightly confident, brisk pace
   utterance.pitch = options?.pitch ?? 1.0;
 
-  // Pick high-quality English voice if available
+  // Pick high-quality English / Indian-English voice if available
   const voices = window.speechSynthesis.getVoices();
-  const naturalVoice = voices.find(
-    (v) =>
-      v.lang.startsWith("en") &&
-      (v.name.includes("Google") ||
-        v.name.includes("Natural") ||
-        v.name.includes("Jenny") ||
-        v.name.includes("Samantha") ||
-        v.name.includes("Zira"))
-  ) || voices.find((v) => v.lang.startsWith("en"));
+  const naturalVoice =
+    voices.find((v) => v.lang === "en-IN" && (v.name.includes("Natural") || v.name.includes("Google"))) ||
+    voices.find(
+      (v) =>
+        v.lang.startsWith("en") &&
+        (v.name.includes("Google") ||
+          v.name.includes("Natural") ||
+          v.name.includes("Jenny") ||
+          v.name.includes("Samantha") ||
+          v.name.includes("Zira"))
+    ) ||
+    voices.find((v) => v.lang.startsWith("en"));
 
   if (naturalVoice) {
     utterance.voice = naturalVoice;

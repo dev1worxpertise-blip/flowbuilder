@@ -49,7 +49,7 @@ export const useTranscriptStore = create<TranscriptState>()(
       isOpen: false,
       isMinimized: false,
       viewMode: "live",
-      selectedScenarioId: "inbound-support",
+      selectedScenarioId: "hmc-inbound-sales",
       customScenarios: {},
       revealedMessageIds: [],
       activeMessage: null,
@@ -222,12 +222,73 @@ export const useTranscriptStore = create<TranscriptState>()(
       injectInteractiveCustomerMessage: (customerText, timeOffset = "Live") => {
         const scenario = get().getActiveScenario();
         const lower = customerText.toLowerCase();
+        const isHmc = scenario.id.startsWith("hmc-");
 
         let botReplyText = "";
         let intentName = "";
+        let sysKeywords: string[] = ["llm request", "generate response"];
+        let botKeywords: string[] = ["generated speech", "text-to-speech request", "live conversation"];
 
-        if (/supervisor|human|agent|manager|escalat/i.test(lower)) {
+        if (isHmc || /vida|harley|destini|xoom|hero|premia|pincode|pin code|test ride|exchange/i.test(lower)) {
+          if (/vida/i.test(lower) && /not interest|no |only vida|skip/i.test(lower)) {
+            intentName = "HMC_VIDA_SUPPORT_HANDOFF";
+            botReplyText =
+              "For detailed information regarding VIDA, please contact VIDA Customer Support at 1 800 266 8432. Is there anything else I can assist you with?";
+          } else if (/vida/i.test(lower)) {
+            intentName = "HMC_VIDA_CROSS_SELL";
+            botReplyText =
+              "I'd be happy to help you with the VIDA electric scooter! Before that may I know are you also interested in exploring other scooter like Destini, or Xoom?";
+          } else if (/harley/i.test(lower)) {
+            intentName = "HMC_HARLEY_SUPPORT_ROUTING";
+            botReplyText =
+              "Wonderful choice! For detailed information regarding Harley please contact Harley Customer Support at 1 800 103 8903. Is there anything else I can assist you with?";
+          } else if (/off[\s-]*hour|after 6|closed|timing|business hour/i.test(lower)) {
+            intentName = "HMC_OFF_HOURS_NOTICE";
+            botReplyText =
+              "Our business hours are from 9:00 AM to 6:00 PM, Monday to Sunday. Kindly contact us during business hours. Thank you.";
+          } else if (/service|part|complaint|technical|support|query|supervisor|human|agent|transfer/i.test(lower)) {
+            intentName = "HMC_HUMAN_AGENT_TRANSFER";
+            sysKeywords = ["human transfer?", "transfer request", "iax2 transfer"];
+            botKeywords = ["human agent", "transfer request", "iax2 transfer"];
+            botReplyText =
+              "Ji dhanyavaad. Me apki isme poori help krungi, Batana chahungi ki yh call training ke liye record ki jayegi. Please hold, I am transferring your call to an expert who will help resolve your concern.";
+          } else if (/pin[\s-]*code|\b\d{6}\b|dealer|premia/i.test(lower)) {
+            const pinMatch = customerText.match(/\b\d{6}\b/);
+            const pin = pinMatch ? pinMatch[0] : "110001";
+            intentName = "HMC_PINCODE_DEALER_API";
+            sysKeywords = ["rest api invocation", "tool invocation log", "api response"];
+            botReplyText = `Thank you! Via Pin Code API (${pin}), the 4 nearest Hero Premia dealers are: 1) Apex Hero Premia, 2) Capital Moto Premia, 3) Metro Hero Premia, 4) Triumph Hero Premia. When do you want to visit the dealer?`;
+          } else if (/exchange|old bike|val|glamour|splendor/i.test(lower)) {
+            intentName = "HMC_EXCHANGE_API_FLOW";
+            sysKeywords = ["rest api invocation", "api response"];
+            botReplyText =
+              "As per our 2-wheeler exchange flow, if live API valuation is unavailable for your variant: Please visit the dealership for the best exchange value as we are currently not able to ascertain any estimated exchange value for your particular Model.";
+          } else if (/no test ride|denied|without test/i.test(lower)) {
+            intentName = "HMC_CLOSING_NO_TEST_RIDE";
+            botKeywords = ["call data storage", "live conversation"];
+            botReplyText = "Thank you for giving your time to Hero MotoCorp have a great day.";
+          } else if (/confirm|visit|test ride|saturday|sunday|tomorrow|book/i.test(lower)) {
+            intentName = "HMC_DEALER_VISIT_TEST_RIDE";
+            sysKeywords = ["rest api invocation", "call data storage"];
+            botReplyText =
+              "Thank you, you will receive a confirmation message with your visit schedule shortly. You are scheduled to visit our dealer on Saturday — do carry your driving license to enjoy the test ride. We look forward to welcoming you to Hero MotoCorp family.";
+          } else if (/finance|cash|emi|loan|offer|price/i.test(lower)) {
+            intentName = "HMC_FINANCE_OFFERS_API";
+            sysKeywords = ["rest api invocation", "llm request"];
+            botReplyText =
+              "Under Hero Retail Finance you get fast EMI options plus special dealer offers! May I know your pin code to locate the nearest dealership and to suggest you the best price?";
+          } else if (/sales|buy|feature|xtreme|karizma|destini|xoom/i.test(lower)) {
+            intentName = "HMC_SALES_FAQ_LOOKUP";
+            botReplyText =
+              "Shall I walk you through Hero vehicle features from our FAQ, or would you prefer to complete your purchase now? Will you be buying it through cash payment or finance?";
+          } else {
+            intentName = "HMC_API_FALLBACK_DISPATCH";
+            botReplyText = "The complete information regarding this will be shared at the dealership.";
+          }
+        } else if (/supervisor|human|agent|manager|escalat/i.test(lower)) {
           intentName = "HUMAN_ESCALATION_REQUEST";
+          sysKeywords = ["human transfer?", "transfer request"];
+          botKeywords = ["human agent", "iax2 transfer"];
           botReplyText =
             "I completely understand. I am transferring your call to a senior technical manager right now with your full session context.";
         } else if (/ticket|status|bug|issue|progress|update/i.test(lower)) {
@@ -257,7 +318,7 @@ export const useTranscriptStore = create<TranscriptState>()(
           sender: "customer",
           text: customerText,
           timeOffset: msgTimestamp,
-          triggerNodeKeywords: ["customer", "audio streaming"],
+          triggerNodeKeywords: ["audio streaming", "live transcription"],
           latencyMs: Math.floor(Math.random() * 40) + 80,
         };
 
@@ -267,7 +328,7 @@ export const useTranscriptStore = create<TranscriptState>()(
           text: `LLM intent recognized: ${intentName} | Real-Time Latency: ${custMsg.latencyMs}ms`,
           subtext: `Telemetry: Session state synchronized with FlowBuilder live architecture`,
           timeOffset: msgTimestamp,
-          triggerNodeKeywords: ["llm", "ai agent"],
+          triggerNodeKeywords: sysKeywords,
           latencyMs: 35,
         };
 
@@ -276,7 +337,7 @@ export const useTranscriptStore = create<TranscriptState>()(
           sender: "bot",
           text: botReplyText,
           timeOffset: msgTimestamp,
-          triggerNodeKeywords: ["generated speech", "voice delivery"],
+          triggerNodeKeywords: botKeywords,
           latencyMs: Math.floor(Math.random() * 50) + 95,
         };
 

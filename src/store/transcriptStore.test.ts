@@ -98,4 +98,20 @@ describe("transcriptStore", () => {
     useTranscriptStore.getState().resetScenarioToDefault();
     expect(useTranscriptStore.getState().getActiveScenario().caller.name).toBe("Rajesh Sharma");
   });
+
+  it("supports Hero MotoCorp (HMC Inbound) scenario and interactive client intents", () => {
+    useTranscriptStore.getState().setScenario("hmc-inbound-sales");
+    const hmc = useTranscriptStore.getState().getActiveScenario();
+    expect(hmc.id).toBe("hmc-inbound-sales");
+    expect(hmc.messages.some((m) => m.text.includes("Hero MotoCorp mein aapka swagat hai"))).toBe(true);
+
+    const vidaRes = useTranscriptStore.getState().injectInteractiveCustomerMessage("Tell me about VIDA EV");
+    expect(vidaRes.botMessage.text).toContain("Destini, or Xoom");
+
+    const harleyRes = useTranscriptStore.getState().injectInteractiveCustomerMessage("Harley-Davidson info");
+    expect(harleyRes.botMessage.text).toContain("1 800 103 8903");
+
+    const svcRes = useTranscriptStore.getState().injectInteractiveCustomerMessage("Service complaint help");
+    expect(svcRes.botMessage.text).toContain("Please hold, I am transferring your call to an expert");
+  });
 });

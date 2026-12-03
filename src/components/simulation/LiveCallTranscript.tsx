@@ -273,13 +273,19 @@ export function LiveCallTranscript() {
           ? "Human Agent"
           : msg.sender === "system"
           ? "System"
+          : scenario.id.startsWith("hmc-")
+          ? "Priya Advisor"
           : "Worxpertise AI Bot";
 
+      const maxWaitMs = Math.max(7000, msg.text.length * 90);
       await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, maxWaitMs);
         speakStep(speaker, msg.text, {
-          onEnd: () => resolve(),
+          onEnd: () => {
+            clearTimeout(timer);
+            resolve();
+          },
         });
-        setTimeout(resolve, 6000);
       });
 
       if (abortRef.current) break;
@@ -718,7 +724,9 @@ export function LiveCallTranscript() {
                     {isCustomer
                       ? `👤 ${scenario.caller.name}`
                       : isAgent
-                      ? "👩‍💼 Live Agent (Priya)"
+                      ? "👩‍💼 Live Agent"
+                      : scenario.id.startsWith("hmc-")
+                      ? "🤖 Priya (HMC Advisor)"
                       : "🤖 Worxpertise AI Bot"}
                   </span>
                   <span className="text-[9px] text-gray-500 font-mono">
@@ -764,9 +772,9 @@ export function LiveCallTranscript() {
                 {matchedNode && (
                   <button
                     type="button"
-                    onClick={() => flashNode(matchedNode.id, 3500, "call-cx", matchedNode.label)}
+                    onClick={() => flashNode(matchedNode.id, 4500, "call-cx", matchedNode.label)}
                     className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-sky-950/70 border border-sky-500/40 px-1.5 py-0.5 text-[8.5px] font-mono text-sky-300 hover:bg-sky-900/90 hover:border-sky-400 transition cursor-pointer"
-                    title={`Highlight "${matchedNode.label}" on architecture canvas`}
+                    title={`Focus and highlight "${matchedNode.label}" on architecture canvas`}
                   >
                     <span>📍</span>
                     <span className="truncate max-w-[150px]">{matchedNode.label}</span>
@@ -787,12 +795,23 @@ export function LiveCallTranscript() {
             <span className="text-gray-400 font-bold text-[9px] uppercase tracking-wider shrink-0">
               Quick Prompt:
             </span>
-            {[
-              "Check ticket status",
-              "Connect to supervisor",
-              "Confirm review appointment",
-              "Billing & refund update",
-            ].map((chip) => (
+            {(scenario.id.startsWith("hmc-")
+              ? [
+                  "VIDA EV info",
+                  "Harley-Davidson query",
+                  "Service / Complaint transfer",
+                  "Pin code 110001 dealers",
+                  "2-Wheeler Exchange offer",
+                  "No test ride, confirm visit",
+                  "Off-hours calling",
+                ]
+              : [
+                  "Check ticket status",
+                  "Connect to supervisor",
+                  "Confirm review appointment",
+                  "Billing & refund update",
+                ]
+            ).map((chip) => (
               <button
                 key={chip}
                 onClick={() => handleSendCustomer(chip)}

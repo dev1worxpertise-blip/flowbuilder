@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import {
   ReactFlow,
   Background,
@@ -18,6 +18,8 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useEditorStore } from "../../store/editorStore";
 import { useThemeStore } from "../../store/themeStore";
+import { useTranscriptStore } from "../../store/transcriptStore";
+import { getAbsoluteNodeCenter } from "../../lib/exportDiagram";
 import { nodeTypes } from "../nodes";
 import { edgeTypes } from "../edges";
 import { SimulationDock } from "../simulation/SimulationDock";
@@ -67,7 +69,26 @@ export function Canvas({
   const addEdge = useEditorStore((s) => s.addEdge);
   const addNode = useEditorStore((s) => s.addNode);
   const commitSnapshot = useEditorStore((s) => s.commitSnapshot);
-  const { screenToFlowPosition } = useReactFlow();
+  const highlightedNodeId = useEditorStore((s) => s.highlightedNodeId);
+  const highlightSource = useEditorStore((s) => s.highlightSource);
+  const { screenToFlowPosition, setCenter, getZoom } = useReactFlow();
+
+  // Smoothly pan canvas to keep live Call CX active node centered in unobstructed canvas area
+  useEffect(() => {
+    if (highlightSource !== "call-cx" || !highlightedNodeId || !diagram?.nodes) return;
+    const center = getAbsoluteNodeCenter(highlightedNodeId, diagram.nodes);
+    if (!center) return;
+
+    const { isOpen, isMinimized } = useTranscriptStore.getState();
+    const currentZoom = typeof getZoom === "function" ? getZoom() : 0.85;
+    const targetZoom = Math.min(1.0, Math.max(0.68, currentZoom));
+    const xOffset = isOpen && !isMinimized ? 110 : 0;
+
+    setCenter?.(center.x + xOffset, center.y, {
+      zoom: targetZoom,
+      duration: 450,
+    });
+  }, [highlightedNodeId, highlightSource, diagram?.nodes, setCenter, getZoom]);
 
   const multiNodeIds = selection?.kind === "multi" ? selection.nodeIds : [];
 
@@ -130,7 +151,7 @@ export function Canvas({
 
   const nodesToRender = diagram.nodes.map((n) => ({
     ...n,
-    zIndex: n.type === "group" ? -1 : 0,
+    zIndex: n.id === highlightedNodeId ? 100 : n.type === "group" ? -1 : 0,
   }));
 
   const theme = useThemeStore((s) => s.theme);

@@ -2,7 +2,7 @@ import { type NodeProps } from "@xyflow/react";
 import type { NodeData } from "../../types";
 import { isLightColor } from "../../types";
 import { accentStyle } from "../../lib/theme";
-import { DeleteButton, SideHandles, SimulationBadges } from "./shared";
+import { DeleteButton, SideHandles, SimulationBadges, SpotlightHighlight } from "./shared";
 import { useEditorStore } from "../../store/editorStore";
 import { useThemeStore } from "../../store/themeStore";
 
@@ -43,6 +43,7 @@ export function PillNode({ id, data, selected }: NodeProps & { data: NodeData })
       }}
     >
       <SimulationBadges id={id} />
+      <SpotlightHighlight id={id} />
       <DeleteButton id={id} />
       <span
         className="font-bold text-xs sm:text-sm truncate max-w-[190px]"

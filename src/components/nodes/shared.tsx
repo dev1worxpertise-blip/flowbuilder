@@ -96,21 +96,21 @@ export function SpotlightHighlight({ id }: { id: string }) {
   return (
     <>
       <div
-        className={`pointer-events-none absolute -inset-2 rounded-2xl ring-4 ring-offset-2 ring-offset-gray-950 animate-pulse z-30 transition-all ${
+        className={`pointer-events-none absolute -inset-2.5 rounded-2xl ring-[5px] ring-offset-2 ring-offset-white dark:ring-offset-gray-950 animate-pulse z-30 transition-all ${
           isCallCx
-            ? "ring-sky-400 shadow-[0_0_35px_rgba(56,189,248,0.9)]"
+            ? "ring-[#c00000] dark:ring-sky-400 bg-[#c00000]/10 dark:bg-sky-400/15 shadow-[0_0_36px_rgba(192,0,0,0.75)] dark:shadow-[0_0_36px_rgba(56,189,248,0.9)]"
             : "ring-amber-400 shadow-[0_0_35px_rgba(251,191,36,0.9)]"
         }`}
       />
       <div
-        className={`pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-wider shadow-2xl z-30 whitespace-nowrap flex items-center gap-1.5 animate-bounce ${
+        className={`pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[10.5px] font-black tracking-wider shadow-2xl z-40 whitespace-nowrap flex items-center gap-1.5 animate-bounce ${
           isCallCx
-            ? "bg-sky-400 text-slate-950 border border-sky-200"
+            ? "bg-[#c00000] dark:bg-sky-400 text-white dark:text-slate-950 border-2 border-white dark:border-sky-100"
             : "bg-amber-400 text-gray-950"
         }`}
       >
         <span>{isCallCx ? "🎧" : "🔍"}</span>
-        <span>{label || (isCallCx ? "ACTIVE CALL STEP" : "FOUND NODE")}</span>
+        <span>{isCallCx ? `LIVE: ${label || "ACTIVE STEP"}` : "FOUND NODE"}</span>
       </div>
     </>
   );

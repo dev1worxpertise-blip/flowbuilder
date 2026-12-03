@@ -11,7 +11,7 @@ import "@xyflow/react/dist/style.css";
 import { useEditorStore } from "../../store/editorStore";
 import { useThemeStore } from "../../store/themeStore";
 import { getEffectiveCanvasBg } from "../../lib/theme";
-import { diagramBounds, type Bounds } from "../../lib/exportDiagram";
+import { diagramBounds, getAbsoluteNodeCenter, type Bounds } from "../../lib/exportDiagram";
 import { buildGuidedTour, type TourStep } from "../../lib/guidedTour";
 import { nodeTypes } from "../nodes";
 import { edgeTypes } from "../edges";
@@ -101,7 +101,9 @@ function VerticalScrollbar({ bounds }: { bounds: Bounds }) {
 
 function PresentContent({ onExit }: { onExit: () => void }) {
   const diagram = useEditorStore((s) => s.diagram);
-  const { fitView } = useReactFlow();
+  const highlightedNodeId = useEditorStore((s) => s.highlightedNodeId);
+  const highlightSource = useEditorStore((s) => s.highlightSource);
+  const { fitView, setCenter, getZoom } = useReactFlow();
 
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
@@ -185,6 +187,23 @@ function PresentContent({ onExit }: { onExit: () => void }) {
       frameCurrentStep(currentStep);
     }
   }, [stepIndex, tourActive, currentStep, frameCurrentStep]);
+
+  // Smoothly pan canvas to keep live Call CX active node centered in open canvas area
+  useEffect(() => {
+    if (highlightSource !== "call-cx" || !highlightedNodeId || !diagram?.nodes) return;
+    const center = getAbsoluteNodeCenter(highlightedNodeId, diagram.nodes);
+    if (!center) return;
+
+    const { isOpen, isMinimized } = useTranscriptStore.getState();
+    const currentZoom = typeof getZoom === "function" ? getZoom() : 0.9;
+    const targetZoom = Math.min(1.05, Math.max(0.7, currentZoom));
+    const xOffset = isOpen && !isMinimized ? 150 : 0;
+
+    setCenter?.(center.x + xOffset, center.y, {
+      zoom: targetZoom,
+      duration: 450,
+    });
+  }, [highlightedNodeId, highlightSource, diagram?.nodes, setCenter, getZoom]);
 
   // Auto-frame initial step on load
   useEffect(() => {
@@ -314,17 +333,18 @@ function PresentContent({ onExit }: { onExit: () => void }) {
 
     return diagram.nodes.map((n: any) => {
       const isActive = n.id === activeNodeId;
+      const isCallHighlight = highlightSource === "call-cx" && n.id === highlightedNodeId;
       return {
         ...n,
-        zIndex: isActive ? 40 : n.type === "group" ? -1 : 0,
+        zIndex: isCallHighlight ? 100 : isActive ? 40 : n.type === "group" ? -1 : 0,
         className: `${n.className || ""} ${isActive ? "react-flow__node-present-active" : ""}`.trim(),
         style: {
           ...(n.style || {}),
-          opacity: tourActive ? (isActive ? 1 : 0.88) : 1,
+          opacity: tourActive ? (isActive || isCallHighlight ? 1 : 0.88) : 1,
         },
       };
     });
-  }, [diagram, tourActive, currentStep]);
+  }, [diagram, tourActive, currentStep, highlightedNodeId, highlightSource]);
 
   const bounds = useMemo(() => diagramBounds(diagram?.nodes ?? []), [diagram]);
 

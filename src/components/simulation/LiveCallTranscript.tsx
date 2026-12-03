@@ -80,6 +80,7 @@ export function LiveCallTranscript() {
   // Diagram & Architecture Sync Highlighting
   const diagram = useEditorStore((s) => s.diagram);
   const flashNode = useEditorStore((s) => s.flashNode);
+  const setHighlightedNodeId = useEditorStore((s) => s.setHighlightedNodeId);
   const [canvasSyncEnabled, setCanvasSyncEnabled] = useState(true);
 
   const [customerInput, setCustomerInput] = useState("");
@@ -90,16 +91,28 @@ export function LiveCallTranscript() {
   const revealedMessages = getRevealedMessages();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Clear active Call CX canvas highlight if sync is turned off or drawer closes
+  const clearCallHighlight = useCallback(() => {
+    const st = useEditorStore.getState();
+    if (st.highlightSource === "call-cx") {
+      setHighlightedNodeId(null);
+    }
+  }, [setHighlightedNodeId]);
+
   // Trigger glowing architecture node pulse matching message
   const triggerNodeHighlight = useCallback(
-    (msg: TranscriptMessage) => {
+    (msg: TranscriptMessage, persistent = false) => {
       if (!canvasSyncEnabled || !diagram || !msg.triggerNodeKeywords?.length) return;
       const match = findMatchingNodeId(diagram.nodes, msg.triggerNodeKeywords);
       if (match) {
-        flashNode(match.id, 3500, "call-cx", match.label);
+        if (persistent) {
+          setHighlightedNodeId(match.id, "call-cx", match.label);
+        } else {
+          flashNode(match.id, 4500, "call-cx", match.label);
+        }
       }
     },
-    [canvasSyncEnabled, diagram, flashNode]
+    [canvasSyncEnabled, diagram, flashNode, setHighlightedNodeId]
   );
 
   // Auto-highlight latest message in Live Sync mode
@@ -126,12 +139,13 @@ export function LiveCallTranscript() {
   // Live Call Timer (MM:SS)
   const [seconds, setSeconds] = useState(0);
 
-  // Stop all audio on unmount or when drawer is closed
+  // Stop all audio and clear canvas highlight on unmount or when drawer is closed
   useEffect(() => {
     if (!isOpen) {
       abortRef.current = true;
       setIsPlayingDemo(false);
       setSpeakingMessageId(null);
+      clearCallHighlight();
       stopSpeech();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -143,18 +157,19 @@ export function LiveCallTranscript() {
       setSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [isOpen]);
+  }, [isOpen, clearCallHighlight]);
 
   // Global unmount cleanup
   useEffect(() => {
     return () => {
       abortRef.current = true;
+      clearCallHighlight();
       stopSpeech();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [clearCallHighlight]);
 
   const displayedMessages = viewMode === "full" ? scenario.messages : revealedMessages;
 
@@ -176,6 +191,7 @@ export function LiveCallTranscript() {
     abortRef.current = true;
     setIsPlayingDemo(false);
     setSpeakingMessageId(null);
+    clearCallHighlight();
     stopSpeech();
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -245,7 +261,10 @@ export function LiveCallTranscript() {
       if (abortRef.current) break;
       const msg = scenario.messages[i];
       setSpeakingMessageId(msg.id);
-      triggerNodeHighlight(msg);
+      triggerNodeHighlight(msg, true);
+
+      const el = document.getElementById(`cx-msg-${msg.id}`);
+      el?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
 
       const speaker =
         msg.sender === "customer"
@@ -270,6 +289,7 @@ export function LiveCallTranscript() {
 
     setIsPlayingDemo(false);
     setSpeakingMessageId(null);
+    clearCallHighlight();
   };
 
   // Minimized Pill Mode
@@ -330,7 +350,12 @@ export function LiveCallTranscript() {
 
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setCanvasSyncEnabled((s) => !s)}
+            onClick={() =>
+              setCanvasSyncEnabled((prev) => {
+                if (prev) clearCallHighlight();
+                return !prev;
+              })
+            }
             className={`rounded-lg px-2 py-1 text-[10px] font-bold border transition flex items-center gap-1 cursor-pointer ${
               canvasSyncEnabled
                 ? "bg-sky-600 border-sky-400 text-white shadow-xs"
@@ -639,11 +664,22 @@ export function LiveCallTranscript() {
         ) : (
           displayedMessages.map((msg) => {
             const matchedNode = findMatchingNodeId(diagram?.nodes, msg.triggerNodeKeywords);
+            const isSpeakingThis = speakingMessageId === msg.id;
 
             if (msg.sender === "system") {
               return (
-                <div key={msg.id} className="flex flex-col items-center my-1 animate-in fade-in duration-200">
-                  <div className="rounded-lg border border-gray-800 bg-gray-900/90 px-2.5 py-1 text-center max-w-[92%] shadow-xs">
+                <div
+                  key={msg.id}
+                  id={`cx-msg-${msg.id}`}
+                  className="flex flex-col items-center my-1 animate-in fade-in duration-200"
+                >
+                  <div
+                    className={`rounded-lg border px-2.5 py-1 text-center max-w-[92%] shadow-xs transition-all ${
+                      isSpeakingThis
+                        ? "border-emerald-400 bg-emerald-950/60 ring-2 ring-emerald-400/70"
+                        : "border-gray-800 bg-gray-900/90"
+                    }`}
+                  >
                     <p className="text-[10px] font-mono text-emerald-400 leading-tight">
                       ⚡ {msg.text}
                     </p>
@@ -656,9 +692,9 @@ export function LiveCallTranscript() {
                   {matchedNode && (
                     <button
                       type="button"
-                      onClick={() => flashNode(matchedNode.id, 3500, "call-cx", matchedNode.label)}
+                      onClick={() => flashNode(matchedNode.id, 4500, "call-cx", matchedNode.label)}
                       className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-sky-950/70 border border-sky-500/40 px-1.5 py-0.5 text-[8.5px] font-mono text-sky-300 hover:bg-sky-900/90 hover:border-sky-400 transition cursor-pointer"
-                      title={`Highlight "${matchedNode.label}" on architecture canvas`}
+                      title={`Focus and highlight "${matchedNode.label}" on architecture canvas`}
                     >
                       <span>📍</span>
                       <span className="truncate max-w-[150px]">{matchedNode.label}</span>
@@ -670,11 +706,11 @@ export function LiveCallTranscript() {
 
             const isCustomer = msg.sender === "customer";
             const isAgent = msg.sender === "agent";
-            const isSpeakingThis = speakingMessageId === msg.id;
 
             return (
               <div
                 key={msg.id}
+                id={`cx-msg-${msg.id}`}
                 className={`flex flex-col ${isCustomer ? "items-start" : "items-end"} animate-in fade-in slide-in-from-bottom-1 duration-200`}
               >
                 <div className="flex items-center gap-1.5 mb-0.5 px-1">

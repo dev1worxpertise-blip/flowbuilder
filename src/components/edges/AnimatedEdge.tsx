@@ -32,7 +32,13 @@ export function AnimatedEdge(props: EdgeProps & { data: EdgeData }) {
       : getSmoothStepPath({ ...common, borderRadius: 8 });
 
   const activeEdgeId = useSimulationStore((s) => s.activeEdgeId);
-  const isTraversing = activeEdgeId === id;
+  const highlightedNodeId = useEditorStore((s) => s.highlightedNodeId);
+  const highlightSource = useEditorStore((s) => s.highlightSource);
+  const isCallCxEdge =
+    highlightSource === "call-cx" &&
+    highlightedNodeId !== null &&
+    (props.source === highlightedNodeId || props.target === highlightedNodeId);
+  const isTraversing = activeEdgeId === id || isCallCxEdge;
 
   const nodes = useEditorStore((s) => s.diagram?.nodes);
   const sourceNode = nodes?.find((n) => n.id === props.source);
@@ -40,11 +46,11 @@ export function AnimatedEdge(props: EdgeProps & { data: EdgeData }) {
   const isIncident = sourceNode?.data.healthStatus === "down" || targetNode?.data.healthStatus === "down";
   const isWarning = !isIncident && (sourceNode?.data.healthStatus === "warning" || targetNode?.data.healthStatus === "warning");
 
-  const effectiveColor = isIncident ? "#ef4444" : isWarning ? "#f59e0b" : data.color;
-  const dur = isTraversing ? "0.6s" : `${durationFor(data.speed)}s`;
+  const effectiveColor = isIncident ? "#ef4444" : isCallCxEdge ? "#0ea5e9" : isWarning ? "#f59e0b" : data.color;
+  const dur = isTraversing ? "0.65s" : `${durationFor(data.speed)}s`;
   const dash = isIncident ? "8 6" : data.lineStyle === "dashed" ? "6 6" : undefined;
   const gradId = `grad-${id}`;
-  const baseWidth = data.strokeWidth ?? (isIncident ? 3.5 : isTraversing ? 5 : selected ? 3.5 : 2);
+  const baseWidth = data.strokeWidth ?? (isIncident ? 3.5 : isTraversing ? 4.5 : selected ? 3.5 : 2);
 
   const updateEdgeData = useEditorStore((s) => s.updateEdgeData);
   const commitSnapshot = useEditorStore((s) => s.commitSnapshot);

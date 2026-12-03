@@ -109,7 +109,7 @@ export const CALL_SCENARIOS: CallScenario[] = [
         sender: "customer",
         text: "No, that was very quick and smooth. Thank you!",
         timeOffset: "00:17",
-        triggerNodeKeywords: ["post-call", "analytics", "recording"],
+        triggerNodeKeywords: ["structured analysis", "post-call webhook", "live conversation", "post-call"],
       },
       {
         id: "m10",

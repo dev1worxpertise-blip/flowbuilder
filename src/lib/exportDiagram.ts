@@ -90,6 +90,37 @@ export function diagramBounds(
   return { x: minX - pad, y: minY - pad, width: maxX - minX + pad * 2, height: maxY - minY + pad * 2 };
 }
 
+/** Resolve absolute canvas center coordinates for a node (accounting for parent group offsets). */
+export function getAbsoluteNodeCenter(
+  nodeId: string,
+  nodes: FlowNode[]
+): { x: number; y: number } | null {
+  const nodeMap = new Map<string, FlowNode>();
+  for (const n of nodes) nodeMap.set(n.id, n);
+
+  const target = nodeMap.get(nodeId);
+  if (!target || !target.position) return null;
+
+  let x = target.position.x ?? 0;
+  let y = target.position.y ?? 0;
+  let cur: FlowNode | undefined = target;
+  const visited = new Set<string>([target.id]);
+
+  while (cur?.parentId && nodeMap.has(cur.parentId) && !visited.has(cur.parentId)) {
+    visited.add(cur.parentId);
+    const parent: FlowNode | undefined = nodeMap.get(cur.parentId);
+    if (!parent) break;
+    x += parent.position?.x ?? 0;
+    y += parent.position?.y ?? 0;
+    cur = parent;
+  }
+
+  const w = (target as any).data?.width ?? (target as any).width ?? (target as any).measured?.width ?? 200;
+  const h = (target as any).data?.height ?? (target as any).height ?? (target as any).measured?.height ?? 90;
+
+  return { x: x + w / 2, y: y + h / 2 };
+}
+
 export interface ExportImageOptions {
   pixelRatio?: number;
   backgroundColor?: string;

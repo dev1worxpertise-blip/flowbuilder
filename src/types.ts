@@ -204,6 +204,36 @@ export function isLightColor(hex?: string): boolean {
   return luminance > 0.55;
 }
 
+export interface TranscriptMessage {
+  id: string;
+  sender: "customer" | "bot" | "agent" | "system";
+  text: string;
+  subtext?: string;
+  timeOffset: string;
+  triggerNodeKeywords: string[];
+  latencyMs?: number;
+}
+
+export interface CallScenario {
+  id: string;
+  name: string;
+  shortLabel: string;
+  icon: string;
+  description: string;
+  caller: {
+    name: string;
+    phone: string;
+    verified: boolean;
+    tier: string;
+  };
+  messages: TranscriptMessage[];
+}
+
+export interface DiagramCallConfig {
+  selectedScenarioId?: string;
+  customScenarios?: Record<string, CallScenario>;
+}
+
 export interface Diagram {
   id: string;
   name: string;
@@ -214,6 +244,7 @@ export interface Diagram {
   edges: FlowEdge[];
   theme: "dark";
   canvasColor?: string;
+  callConfig?: DiagramCallConfig;
 }
 
 export function uid(): string {

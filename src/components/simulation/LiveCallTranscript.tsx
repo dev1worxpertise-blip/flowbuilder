@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranscriptStore } from "../../store/transcriptStore";
 import { useEditorStore } from "../../store/editorStore";
-import { CALL_SCENARIOS, type TranscriptMessage } from "../../data/callScenarios";
 import { speakStep, stopSpeech, isSpeaking } from "../../lib/audioEngine";
-import type { FlowNode } from "../../types";
+import type { FlowNode, TranscriptMessage } from "../../types";
 
 function findMatchingNodeId(
   nodes: FlowNode[] | undefined,
@@ -60,6 +59,10 @@ export function LiveCallTranscript() {
   const setViewMode = useTranscriptStore((s) => s.setViewMode);
   const selectedScenarioId = useTranscriptStore((s) => s.selectedScenarioId);
   const setScenario = useTranscriptStore((s) => s.setScenario);
+  const syncFromDiagram = useTranscriptStore((s) => s.syncFromDiagram);
+  const createCustomScenario = useTranscriptStore((s) => s.createCustomScenario);
+  const deleteCustomScenario = useTranscriptStore((s) => s.deleteCustomScenario);
+  const getAllScenarios = useTranscriptStore((s) => s.getAllScenarios);
   const getActiveScenario = useTranscriptStore((s) => s.getActiveScenario);
   const getRevealedMessages = useTranscriptStore((s) => s.getRevealedMessages);
   const resetTranscript = useTranscriptStore((s) => s.resetTranscript);
@@ -87,6 +90,26 @@ export function LiveCallTranscript() {
   const [isCopied, setIsCopied] = useState(false);
   const [showMetrics, setShowMetrics] = useState(false);
 
+  // New Client Scenario creator modal state
+  const [showNewScenarioForm, setShowNewScenarioForm] = useState(false);
+  const [newScName, setNewScName] = useState("");
+  const [newScCaller, setNewScCaller] = useState("");
+  const [newScPhone, setNewScPhone] = useState("+91 72900 80900");
+  const [newScTier, setNewScTier] = useState("Advisor: Priya");
+  const [cloneCurrentScript, setCloneCurrentScript] = useState(false);
+
+  // Sync per-diagram Call CX scripts whenever active diagram changes
+  const lastSyncedDiagramIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!diagram?.id) return;
+    if (lastSyncedDiagramIdRef.current !== diagram.id) {
+      lastSyncedDiagramIdRef.current = diagram.id;
+      syncFromDiagram(diagram.id, diagram.name, diagram.callConfig);
+      setShowNewScenarioForm(false);
+    }
+  }, [diagram?.id, diagram?.name, diagram?.callConfig, syncFromDiagram]);
+
+  const allScenarios = getAllScenarios();
   const scenario = getActiveScenario();
   const revealedMessages = getRevealedMessages();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -447,24 +470,142 @@ export function LiveCallTranscript() {
 
       {/* Scenario Selector & Caller Badge */}
       <div className="px-3.5 py-2.5 bg-[#090d15] border-b border-gray-800/60 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
             Voice Scenario:
           </label>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 min-w-0">
             <select
               value={selectedScenarioId}
               onChange={(e) => setScenario(e.target.value)}
-              className="rounded-lg border border-gray-700 bg-gray-900/90 px-2 py-1 text-[11px] font-bold text-sky-300 outline-none hover:border-sky-500 transition cursor-pointer max-w-[210px]"
+              className="rounded-lg border border-gray-700 bg-gray-900/90 px-2 py-1 text-[11px] font-bold text-sky-300 outline-none hover:border-sky-500 transition cursor-pointer max-w-[175px]"
             >
-              {CALL_SCENARIOS.map((sc) => (
-                <option key={sc.id} value={sc.id}>
-                  {sc.icon} {sc.shortLabel}
-                </option>
-              ))}
+              {allScenarios.some((s) => s.id.startsWith("custom_sc_")) && (
+                <optgroup label="This Flow's Custom Scripts">
+                  {allScenarios
+                    .filter((s) => s.id.startsWith("custom_sc_"))
+                    .map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.icon} {sc.shortLabel}
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+              <optgroup label="Built-in Client Templates">
+                {allScenarios
+                  .filter((s) => !s.id.startsWith("custom_sc_"))
+                  .map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.icon} {sc.shortLabel}
+                    </option>
+                  ))}
+              </optgroup>
             </select>
+
+            {selectedScenarioId.startsWith("custom_sc_") && (
+              <button
+                type="button"
+                onClick={() => deleteCustomScenario(selectedScenarioId)}
+                className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-1.5 py-1 text-[10px] text-rose-400 hover:bg-rose-900/50 transition cursor-pointer shrink-0"
+                title="Delete this custom client script"
+              >
+                🗑️
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowNewScenarioForm((v) => !v)}
+              className={`rounded-lg px-2 py-1 text-[10px] font-bold border transition cursor-pointer shrink-0 ${
+                showNewScenarioForm
+                  ? "bg-amber-600 border-amber-400 text-white"
+                  : "border-emerald-700/60 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/60"
+              }`}
+              title="Create a new custom script saved with this workflow"
+            >
+              + New
+            </button>
           </div>
         </div>
+
+        {/* Inline + New Client Script Creator */}
+        {showNewScenarioForm && (
+          <div className="p-2.5 rounded-xl bg-[#101829] border border-emerald-700/50 flex flex-col gap-2 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase text-emerald-300">
+                ✨ New Client Call Script (Cloud Synced)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowNewScenarioForm(false)}
+                className="text-[10px] text-gray-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="text"
+              value={newScName}
+              onChange={(e) => setNewScName(e.target.value)}
+              placeholder="Client / Use Case Name (e.g. HDFC Loan Bot)"
+              className="w-full bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none"
+            />
+            <div className="grid grid-cols-3 gap-1.5">
+              <input
+                type="text"
+                value={newScCaller}
+                onChange={(e) => setNewScCaller(e.target.value)}
+                placeholder="Caller Name"
+                className="bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <input
+                type="text"
+                value={newScPhone}
+                onChange={(e) => setNewScPhone(e.target.value)}
+                placeholder="Mobile"
+                className="bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <input
+                type="text"
+                value={newScTier}
+                onChange={(e) => setNewScTier(e.target.value)}
+                placeholder="Advisor / Tier"
+                className="bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+            </div>
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="flex items-center gap-1.5 text-[10px] text-gray-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cloneCurrentScript}
+                  onChange={(e) => setCloneCurrentScript(e.target.checked)}
+                  className="rounded border-gray-600"
+                />
+                <span>Clone current script lines</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newScName.trim()) return;
+                  createCustomScenario({
+                    name: newScName.trim(),
+                    callerName: newScCaller,
+                    callerPhone: newScPhone,
+                    advisorTier: newScTier,
+                    cloneCurrent: cloneCurrentScript,
+                  });
+                  setNewScName("");
+                  setNewScCaller("");
+                  setShowNewScenarioForm(false);
+                }}
+                disabled={!newScName.trim()}
+                className="rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 px-3 py-1 text-[11px] font-bold text-white cursor-pointer transition"
+              >
+                Create & Edit
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Caller Info Pill (Editable in edit mode) */}
         {viewMode === "edit" ? (
@@ -892,9 +1033,19 @@ export function LiveCallTranscript() {
             <span>💾 .txt</span>
           </button>
         </div>
-        <span className="text-[10px] text-gray-400 font-mono">
-          Scenario: <b className="text-gray-200">{scenario.shortLabel}</b>
-        </span>
+        <div className="flex items-center gap-1.5 text-[10px] text-gray-400 font-mono">
+          {diagram && (
+            <span
+              className="rounded bg-emerald-950/70 border border-emerald-700/50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300"
+              title="Custom scripts & selected scenario are saved automatically with this diagram"
+            >
+              ☁️ Flow Synced
+            </span>
+          )}
+          <span className="truncate max-w-[115px] text-gray-200 font-bold" title={scenario.shortLabel}>
+            {scenario.shortLabel}
+          </span>
+        </div>
       </div>
     </div>
   );

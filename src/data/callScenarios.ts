@@ -3,30 +3,8 @@
  * Realistic enterprise telecom call dialogs mapped to architecture nodes.
  */
 
-export interface TranscriptMessage {
-  id: string;
-  sender: "customer" | "bot" | "agent" | "system";
-  text: string;
-  subtext?: string;
-  timeOffset: string;
-  triggerNodeKeywords: string[]; // Matches against node title/subtitle
-  latencyMs?: number;
-}
-
-export interface CallScenario {
-  id: string;
-  name: string;
-  shortLabel: string;
-  icon: string;
-  description: string;
-  caller: {
-    name: string;
-    phone: string;
-    verified: boolean;
-    tier: string;
-  };
-  messages: TranscriptMessage[];
-}
+import type { TranscriptMessage, CallScenario } from "../types";
+export type { TranscriptMessage, CallScenario };
 
 export const CALL_SCENARIOS: CallScenario[] = [
   {

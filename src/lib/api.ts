@@ -154,6 +154,7 @@ export const diagramsApi = {
       nodes: d.nodes || [],
       edges: d.edges || [],
       canvasColor: d.canvasColor || (d.theme?.startsWith("#") ? d.theme : undefined) || "#0a0d15",
+      callConfig: d.callConfig || undefined,
     };
   },
 
@@ -167,6 +168,7 @@ export const diagramsApi = {
           edges: diagram.edges,
           theme: diagram.canvasColor || diagram.theme || "dark",
           thumbnail: diagram.thumbnail,
+          ...(diagram.callConfig !== undefined ? { callConfig: diagram.callConfig } : {}),
         }),
       });
       const d = res.diagram;
@@ -186,6 +188,7 @@ export const diagramsApi = {
             edges: diagram.edges,
             theme: diagram.canvasColor || diagram.theme || "dark",
             thumbnail: diagram.thumbnail,
+            ...(diagram.callConfig !== undefined ? { callConfig: diagram.callConfig } : {}),
           }),
         });
         const d = res.diagram;
@@ -213,6 +216,7 @@ export const diagramsApi = {
       nodes: d.nodes || [],
       edges: d.edges || [],
       canvasColor: d.canvasColor || (d.theme?.startsWith("#") ? d.theme : undefined) || "#0a0d15",
+      callConfig: d.callConfig || undefined,
       user: d.user,
     };
   },

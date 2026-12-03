@@ -9,6 +9,7 @@ import {
   type EdgeData,
   type Accent,
   type PathKind,
+  type DiagramCallConfig,
   uid,
   defaultNodeData,
 } from "../types";
@@ -50,6 +51,7 @@ interface EditorState {
   removeEdge: (id: string) => void;
   setName: (name: string) => void;
   setCanvasColor: (color: string) => void;
+  setCallConfig: (callConfig: DiagramCallConfig) => void;
   setNodes: (nodes: FlowNode[]) => void;
   setEdges: (edges: FlowEdge[]) => void;
   commitSnapshot: () => void;
@@ -338,6 +340,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         diagram: touch({ ...s.diagram, canvasColor: color }),
       };
     }),
+
+  setCallConfig: (callConfig) =>
+    set((s) => (s.diagram ? { diagram: touch({ ...s.diagram, callConfig }) } : s)),
 
   setNodes: (nodes) =>
     set((s) => (s.diagram ? { diagram: { ...s.diagram, nodes } } : s)),

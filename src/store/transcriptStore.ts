@@ -1,15 +1,53 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { CALL_SCENARIOS, type CallScenario, type TranscriptMessage } from "../data/callScenarios";
+import type { DiagramCallConfig } from "../types";
+import { useEditorStore } from "./editorStore";
 
 export type TranscriptViewMode = "live" | "full" | "edit";
+
+export interface CreateCustomScenarioInput {
+  name: string;
+  callerName?: string;
+  callerPhone?: string;
+  advisorTier?: string;
+  icon?: string;
+  cloneCurrent?: boolean;
+}
+
+function defaultScenarioForDiagram(diagramName: string): string {
+  const n = diagramName.toLowerCase();
+  if (n.includes("hero") || n.includes("hmc") || n.includes("voice")) return "hmc-inbound-sales";
+  if (n.includes("acd") || n.includes("routing") || n.includes("call center")) return "telecom-acd";
+  if (n.includes("fraud") || n.includes("fintech") || n.includes("kyc") || n.includes("banking")) {
+    return "fraud-verification";
+  }
+  if (n.includes("outbound") || n.includes("campaign")) return "outbound-campaign";
+  return CALL_SCENARIOS[0]?.id || "hmc-inbound-sales";
+}
+
+function pushCallConfigToDiagram(
+  activeDiagramId: string | null,
+  selectedScenarioId: string,
+  diagramCustomScenarios: Record<string, CallScenario>
+): void {
+  if (!activeDiagramId) return;
+  const editorState = useEditorStore.getState();
+  if (editorState.diagram?.id !== activeDiagramId) return;
+  editorState.setCallConfig({
+    selectedScenarioId,
+    customScenarios: diagramCustomScenarios,
+  });
+}
 
 interface TranscriptState {
   isOpen: boolean;
   isMinimized: boolean;
   viewMode: TranscriptViewMode;
   selectedScenarioId: string;
+  activeDiagramId: string | null;
   customScenarios: Record<string, CallScenario>;
+  diagramCustomScenarios: Record<string, CallScenario>;
   revealedMessageIds: string[];
   activeMessage: TranscriptMessage | null;
 
@@ -19,12 +57,15 @@ interface TranscriptState {
   toggleMinimized: () => void;
   setViewMode: (mode: TranscriptViewMode) => void;
   setScenario: (scenarioId: string) => void;
+  syncFromDiagram: (diagramId: string, diagramName: string, callConfig?: DiagramCallConfig) => void;
 
   processNodeStep: (title: string, subtitle?: string, stepNumber?: number, totalSteps?: number) => void;
   resetTranscript: () => void;
   revealAllMessages: () => void;
 
-  // Custom Script Editing Actions
+  // Custom Script Editing & Multi-Client Actions
+  createCustomScenario: (input: CreateCustomScenarioInput) => CallScenario;
+  deleteCustomScenario: (scenarioId: string) => void;
   updateMessageText: (msgId: string, text: string) => void;
   updateMessageSender: (msgId: string, sender: TranscriptMessage["sender"]) => void;
   addMessage: (sender: TranscriptMessage["sender"], text: string) => void;
@@ -39,185 +80,337 @@ interface TranscriptState {
   ) => { botMessage: TranscriptMessage; customerMessage: TranscriptMessage };
   exportTranscriptAsText: () => string;
 
+  getAllScenarios: () => CallScenario[];
   getActiveScenario: () => CallScenario;
   getRevealedMessages: () => TranscriptMessage[];
 }
 
 export const useTranscriptStore = create<TranscriptState>()(
   persist(
-    (set, get) => ({
-      isOpen: false,
-      isMinimized: false,
-      viewMode: "live",
-      selectedScenarioId: "hmc-inbound-sales",
-      customScenarios: {},
-      revealedMessageIds: [],
-      activeMessage: null,
-
-      setIsOpen: (isOpen) => set({ isOpen }),
-      toggleOpen: () => set({ isOpen: !get().isOpen }),
-      setIsMinimized: (isMinimized) => set({ isMinimized }),
-      toggleMinimized: () => set({ isMinimized: !get().isMinimized }),
-      setViewMode: (viewMode) => set({ viewMode }),
-
-      setScenario: (selectedScenarioId) => {
-        set({
-          selectedScenarioId,
-          revealedMessageIds: [],
-          activeMessage: null,
-        });
-      },
-
-      processNodeStep: (title, subtitle = "", stepNumber, totalSteps) => {
-        const scenario = get().getActiveScenario();
-        if (!scenario) return;
-
-        const combinedText = `${title} ${subtitle}`.toLowerCase();
-
-        // 1. Match by keyword
-        const matchingMessages = scenario.messages.filter((msg) => {
-          if (get().revealedMessageIds.includes(msg.id)) return false;
-          return msg.triggerNodeKeywords.some((keyword) =>
-            combinedText.includes(keyword.toLowerCase())
-          );
-        });
-
-        if (matchingMessages.length > 0) {
-          const newIds = matchingMessages.map((m) => m.id);
-          const latest = matchingMessages[matchingMessages.length - 1];
-          set({
-            revealedMessageIds: [...get().revealedMessageIds, ...newIds],
-            activeMessage: latest,
-          });
-          return;
-        }
-
-        // 2. Proportion fallback if simulation step provided
-        if (typeof stepNumber === "number" && typeof totalSteps === "number" && totalSteps > 0) {
-          const targetIndex = Math.min(
-            scenario.messages.length - 1,
-            Math.floor((stepNumber / totalSteps) * scenario.messages.length)
-          );
-          const toReveal = scenario.messages.slice(0, targetIndex + 1);
-          const newIds = toReveal.map((m) => m.id);
-          set({
-            revealedMessageIds: Array.from(new Set([...get().revealedMessageIds, ...newIds])),
-            activeMessage: toReveal[toReveal.length - 1] || null,
-          });
-        }
-      },
-
-      resetTranscript: () => {
-        set({
-          revealedMessageIds: [],
-          activeMessage: null,
-        });
-      },
-
-      revealAllMessages: () => {
-        const scenario = get().getActiveScenario();
-        set({
-          revealedMessageIds: scenario.messages.map((m) => m.id),
-          activeMessage: scenario.messages[scenario.messages.length - 1] || null,
-        });
-      },
-
-      // Custom Script Editing Actions
-      updateMessageText: (msgId, text) => {
-        const scenario = { ...get().getActiveScenario() };
-        const updatedMsgs = scenario.messages.map((m) =>
-          m.id === msgId ? { ...m, text } : m
-        );
-        scenario.messages = updatedMsgs;
-        set({
-          customScenarios: {
-            ...get().customScenarios,
-            [scenario.id]: scenario,
-          },
-        });
-      },
-
-      updateMessageSender: (msgId, sender) => {
-        const scenario = { ...get().getActiveScenario() };
-        const updatedMsgs = scenario.messages.map((m) =>
-          m.id === msgId ? { ...m, sender } : m
-        );
-        scenario.messages = updatedMsgs;
-        set({
-          customScenarios: {
-            ...get().customScenarios,
-            [scenario.id]: scenario,
-          },
-        });
-      },
-
-      addMessage: (sender, text) => {
-        const scenario = { ...get().getActiveScenario() };
-        const newMsg: TranscriptMessage = {
-          id: `custom_${Date.now()}`,
-          sender,
-          text,
-          timeOffset: `00:${(scenario.messages.length * 3 + 2).toString().padStart(2, "0")}`,
-          triggerNodeKeywords: [],
-        };
-        scenario.messages = [...scenario.messages, newMsg];
-        set({
-          customScenarios: {
-            ...get().customScenarios,
-            [scenario.id]: scenario,
-          },
-          revealedMessageIds: [...get().revealedMessageIds, newMsg.id],
-        });
-      },
-
-      deleteMessage: (msgId) => {
-        const scenario = { ...get().getActiveScenario() };
-        scenario.messages = scenario.messages.filter((m) => m.id !== msgId);
-        set({
-          customScenarios: {
-            ...get().customScenarios,
-            [scenario.id]: scenario,
-          },
-          revealedMessageIds: get().revealedMessageIds.filter((id) => id !== msgId),
-        });
-      },
-
-      updateCaller: (name, phone, tier) => {
-        const scenario = { ...get().getActiveScenario() };
-        scenario.caller = {
-          ...scenario.caller,
-          name,
-          phone,
-          tier,
-        };
-        set({
-          customScenarios: {
-            ...get().customScenarios,
-            [scenario.id]: scenario,
-          },
-        });
-      },
-
-      resetScenarioToDefault: (scenarioId) => {
-        const targetId = scenarioId || get().selectedScenarioId;
-        const customs = { ...get().customScenarios };
-        delete customs[targetId];
-        set({
-          customScenarios: customs,
-          revealedMessageIds: [],
-        });
-      },
-
-      getActiveScenario: () => {
+    (set, get) => {
+      const saveScenarioEdit = (
+        scenario: CallScenario,
+        extraPatch: Partial<TranscriptState> = {}
+      ) => {
         const state = get();
-        if (state.customScenarios[state.selectedScenarioId]) {
-          return state.customScenarios[state.selectedScenarioId];
+        if (state.activeDiagramId) {
+          const nextDiagramCustoms = {
+            ...state.diagramCustomScenarios,
+            [scenario.id]: scenario,
+          };
+          set({
+            diagramCustomScenarios: nextDiagramCustoms,
+            ...extraPatch,
+          });
+          pushCallConfigToDiagram(state.activeDiagramId, state.selectedScenarioId, nextDiagramCustoms);
+        } else {
+          set({
+            customScenarios: {
+              ...state.customScenarios,
+              [scenario.id]: scenario,
+            },
+            ...extraPatch,
+          });
         }
-        return (
-          CALL_SCENARIOS.find((s) => s.id === state.selectedScenarioId) ||
-          CALL_SCENARIOS[0]
-        );
-      },
+      };
+
+      return {
+        isOpen: false,
+        isMinimized: false,
+        viewMode: "live",
+        selectedScenarioId: "hmc-inbound-sales",
+        activeDiagramId: null,
+        customScenarios: {},
+        diagramCustomScenarios: {},
+        revealedMessageIds: [],
+        activeMessage: null,
+
+        setIsOpen: (isOpen) => set({ isOpen }),
+        toggleOpen: () => set({ isOpen: !get().isOpen }),
+        setIsMinimized: (isMinimized) => set({ isMinimized }),
+        toggleMinimized: () => set({ isMinimized: !get().isMinimized }),
+        setViewMode: (viewMode) => set({ viewMode }),
+
+        syncFromDiagram: (diagramId, diagramName, callConfig) => {
+          const diagramCustoms = callConfig?.customScenarios || {};
+          const nextSelected =
+            callConfig?.selectedScenarioId || defaultScenarioForDiagram(diagramName);
+          set({
+            activeDiagramId: diagramId,
+            diagramCustomScenarios: diagramCustoms,
+            selectedScenarioId: nextSelected,
+            revealedMessageIds: [],
+            activeMessage: null,
+          });
+        },
+
+        setScenario: (selectedScenarioId) => {
+          const state = get();
+          set({
+            selectedScenarioId,
+            revealedMessageIds: [],
+            activeMessage: null,
+          });
+          pushCallConfigToDiagram(state.activeDiagramId, selectedScenarioId, state.diagramCustomScenarios);
+        },
+
+        processNodeStep: (title, subtitle = "", stepNumber, totalSteps) => {
+          const scenario = get().getActiveScenario();
+          if (!scenario) return;
+
+          const combinedText = `${title} ${subtitle}`.toLowerCase();
+
+          // 1. Match by keyword
+          const matchingMessages = scenario.messages.filter((msg) => {
+            if (get().revealedMessageIds.includes(msg.id)) return false;
+            return msg.triggerNodeKeywords.some((keyword) =>
+              combinedText.includes(keyword.toLowerCase())
+            );
+          });
+
+          if (matchingMessages.length > 0) {
+            const newIds = matchingMessages.map((m) => m.id);
+            const latest = matchingMessages[matchingMessages.length - 1];
+            set({
+              revealedMessageIds: [...get().revealedMessageIds, ...newIds],
+              activeMessage: latest,
+            });
+            return;
+          }
+
+          // 2. Proportion fallback if simulation step provided
+          if (typeof stepNumber === "number" && typeof totalSteps === "number" && totalSteps > 0) {
+            const targetIndex = Math.min(
+              scenario.messages.length - 1,
+              Math.floor((stepNumber / totalSteps) * scenario.messages.length)
+            );
+            const toReveal = scenario.messages.slice(0, targetIndex + 1);
+            const newIds = toReveal.map((m) => m.id);
+            set({
+              revealedMessageIds: Array.from(new Set([...get().revealedMessageIds, ...newIds])),
+              activeMessage: toReveal[toReveal.length - 1] || null,
+            });
+          }
+        },
+
+        resetTranscript: () => {
+          set({
+            revealedMessageIds: [],
+            activeMessage: null,
+          });
+        },
+
+        revealAllMessages: () => {
+          const scenario = get().getActiveScenario();
+          set({
+            revealedMessageIds: scenario.messages.map((m) => m.id),
+            activeMessage: scenario.messages[scenario.messages.length - 1] || null,
+          });
+        },
+
+        // Multi-Client Scenario Builder
+        createCustomScenario: (input) => {
+          const state = get();
+          const current = get().getActiveScenario();
+          const cleanName = input.name.trim() || "Custom Client Voice Flow";
+          const newId = `custom_sc_${Date.now()}`;
+          const starterMessages: TranscriptMessage[] = input.cloneCurrent
+            ? current.messages.map((m, idx) => ({
+                ...m,
+                id: `${newId}_m${idx + 1}`,
+              }))
+            : [
+                {
+                  id: `${newId}_m1`,
+                  sender: "system",
+                  text: `SIP Session established for ${cleanName}. LiveKit media bridge active.`,
+                  timeOffset: "00:01",
+                  triggerNodeKeywords: ["sip invite", "media session", "iax2 handoff"],
+                },
+                {
+                  id: `${newId}_m2`,
+                  sender: "bot",
+                  text: `Namaskar! Welcome to ${cleanName}. How may I assist you today?`,
+                  timeOffset: "00:02",
+                  triggerNodeKeywords: ["ai agent", "greeting", "campaign configuration"],
+                },
+                {
+                  id: `${newId}_m3`,
+                  sender: "customer",
+                  text: "Hi, I would like to know more about your offerings and schedule a callback.",
+                  timeOffset: "00:05",
+                  triggerNodeKeywords: ["audio streaming", "live transcription"],
+                },
+                {
+                  id: `${newId}_m4`,
+                  sender: "bot",
+                  text: "Sure! Let me verify your details via our API and confirm your request right away.",
+                  timeOffset: "00:08",
+                  triggerNodeKeywords: ["rest api invocation", "llm request", "generated speech"],
+                },
+              ];
+
+          const newScenario: CallScenario = {
+            id: newId,
+            name: cleanName,
+            shortLabel: cleanName.slice(0, 24),
+            icon: input.icon || "✨",
+            description: `Custom client Call CX flow saved for ${cleanName}`,
+            caller: {
+              name: input.callerName?.trim() || "Customer",
+              phone: input.callerPhone?.trim() || "+91 72900 80900",
+              verified: true,
+              tier: input.advisorTier?.trim() || "Custom Client Flow",
+            },
+            messages: starterMessages,
+          };
+
+          if (state.activeDiagramId) {
+            const nextDiagramCustoms = {
+              ...state.diagramCustomScenarios,
+              [newId]: newScenario,
+            };
+            set({
+              diagramCustomScenarios: nextDiagramCustoms,
+              selectedScenarioId: newId,
+              viewMode: "edit",
+              revealedMessageIds: [],
+              activeMessage: null,
+            });
+            pushCallConfigToDiagram(state.activeDiagramId, newId, nextDiagramCustoms);
+          } else {
+            set({
+              customScenarios: {
+                ...state.customScenarios,
+                [newId]: newScenario,
+              },
+              selectedScenarioId: newId,
+              viewMode: "edit",
+              revealedMessageIds: [],
+              activeMessage: null,
+            });
+          }
+
+          return newScenario;
+        },
+
+        deleteCustomScenario: (scenarioId) => {
+          const state = get();
+          if (!scenarioId.startsWith("custom_sc_")) return;
+
+          const nextDiagramCustoms = { ...state.diagramCustomScenarios };
+          delete nextDiagramCustoms[scenarioId];
+          const nextGlobalCustoms = { ...state.customScenarios };
+          delete nextGlobalCustoms[scenarioId];
+
+          const fallbackId =
+            state.selectedScenarioId === scenarioId
+              ? CALL_SCENARIOS[0]?.id || "hmc-inbound-sales"
+              : state.selectedScenarioId;
+
+          set({
+            diagramCustomScenarios: nextDiagramCustoms,
+            customScenarios: nextGlobalCustoms,
+            selectedScenarioId: fallbackId,
+            revealedMessageIds: [],
+            activeMessage: null,
+          });
+          pushCallConfigToDiagram(state.activeDiagramId, fallbackId, nextDiagramCustoms);
+        },
+
+        // Custom Script Editing Actions
+        updateMessageText: (msgId, text) => {
+          const scenario = { ...get().getActiveScenario() };
+          scenario.messages = scenario.messages.map((m) =>
+            m.id === msgId ? { ...m, text } : m
+          );
+          saveScenarioEdit(scenario);
+        },
+
+        updateMessageSender: (msgId, sender) => {
+          const scenario = { ...get().getActiveScenario() };
+          scenario.messages = scenario.messages.map((m) =>
+            m.id === msgId ? { ...m, sender } : m
+          );
+          saveScenarioEdit(scenario);
+        },
+
+        addMessage: (sender, text) => {
+          const scenario = { ...get().getActiveScenario() };
+          const newMsg: TranscriptMessage = {
+            id: `custom_${Date.now()}`,
+            sender,
+            text,
+            timeOffset: `00:${(scenario.messages.length * 3 + 2).toString().padStart(2, "0")}`,
+            triggerNodeKeywords: [],
+          };
+          scenario.messages = [...scenario.messages, newMsg];
+          saveScenarioEdit(scenario, {
+            revealedMessageIds: [...get().revealedMessageIds, newMsg.id],
+          });
+        },
+
+        deleteMessage: (msgId) => {
+          const scenario = { ...get().getActiveScenario() };
+          scenario.messages = scenario.messages.filter((m) => m.id !== msgId);
+          saveScenarioEdit(scenario, {
+            revealedMessageIds: get().revealedMessageIds.filter((id) => id !== msgId),
+          });
+        },
+
+        updateCaller: (name, phone, tier) => {
+          const scenario = { ...get().getActiveScenario() };
+          scenario.caller = {
+            ...scenario.caller,
+            name,
+            phone,
+            tier,
+          };
+          saveScenarioEdit(scenario);
+        },
+
+        resetScenarioToDefault: (scenarioId) => {
+          const state = get();
+          const targetId = scenarioId || state.selectedScenarioId;
+          const nextDiagramCustoms = { ...state.diagramCustomScenarios };
+          delete nextDiagramCustoms[targetId];
+          const nextGlobalCustoms = { ...state.customScenarios };
+          delete nextGlobalCustoms[targetId];
+
+          set({
+            diagramCustomScenarios: nextDiagramCustoms,
+            customScenarios: nextGlobalCustoms,
+            revealedMessageIds: [],
+          });
+          pushCallConfigToDiagram(state.activeDiagramId, state.selectedScenarioId, nextDiagramCustoms);
+        },
+
+        getAllScenarios: () => {
+          const state = get();
+          const overrides = state.activeDiagramId
+            ? state.diagramCustomScenarios
+            : state.customScenarios;
+
+          const customOnly = Object.values(overrides).filter(
+            (s) => !CALL_SCENARIOS.some((builtIn) => builtIn.id === s.id)
+          );
+          const builtIns = CALL_SCENARIOS.map((builtIn) => overrides[builtIn.id] || builtIn);
+          return [...customOnly, ...builtIns];
+        },
+
+        getActiveScenario: () => {
+          const state = get();
+          if (state.activeDiagramId && state.diagramCustomScenarios[state.selectedScenarioId]) {
+            return state.diagramCustomScenarios[state.selectedScenarioId];
+          }
+          if (!state.activeDiagramId && state.customScenarios[state.selectedScenarioId]) {
+            return state.customScenarios[state.selectedScenarioId];
+          }
+          return (
+            CALL_SCENARIOS.find((s) => s.id === state.selectedScenarioId) ||
+            CALL_SCENARIOS[0]
+          );
+        },
 
       injectInteractiveCustomerMessage: (customerText, timeOffset = "Live") => {
         const scenario = get().getActiveScenario();
@@ -347,11 +540,7 @@ export const useTranscriptStore = create<TranscriptState>()(
           messages: newMessages,
         };
 
-        const currentCustoms = { ...get().customScenarios };
-        currentCustoms[scenario.id] = updatedScenario;
-
-        set({
-          customScenarios: currentCustoms,
+        saveScenarioEdit(updatedScenario, {
           revealedMessageIds: [
             ...get().revealedMessageIds,
             custMsgId,
@@ -403,7 +592,8 @@ export const useTranscriptStore = create<TranscriptState>()(
         const revealedIds = new Set(get().revealedMessageIds);
         return scenario.messages.filter((m) => revealedIds.has(m.id));
       },
-    }),
+      };
+    },
     {
       name: "worxpertise-transcript-preferences",
       version: 2,

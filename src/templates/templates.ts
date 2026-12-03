@@ -735,8 +735,70 @@ export function buildK8sMeshTemplate(): Diagram {
   };
 }
 
+// 13. Hero MotoCorp (HMC Inbound Sales & Service AI Voice Bot)
+export function buildHmcInboundTemplate(): Diagram {
+  const now = Date.now();
+  const nodes: FlowNode[] = [
+    shapeNode("hmc_sip", "pill", "1. Inbound SIP Call", "HMC Trunk • +91 72900 80900", 40, 220, "blue", 210, 60),
+    cardNode("hmc_priya", "2. Advisor Priya Greeting", "Namaskar! Hero MotoCorp mein swagat hai", 320, 206, "green", "🤖"),
+    cardNode("hmc_rec", "3. Call Recording Disclosure", "Training & compliance notice", 610, 206, "blue", "🎙️"),
+    decisionNode("hmc_hours", "Business Hours Open?", 900, 180, "amber"),
+    cardNode("hmc_offhour", "Off-Hours Notice", "9:00 AM – 6:00 PM Mon–Sun", 860, 10, "neutral", "⏰"),
+    decisionNode("hmc_intent", "Customer Intent?", 1160, 180, "amber"),
+    cardNode("hmc_transfer", "Human Agent Transfer", "Service, Parts, Complaints & General", 1120, 440, "pink", "👩‍💼"),
+    cardNode("hmc_vida", "VIDA EV Router", "Destini/Xoom or 1800-266-8432", 1420, 440, "green", "⚡"),
+    cardNode("hmc_harley", "Harley-Davidson Desk", "Support: 1800-103-8903", 1720, 440, "amber", "🏍️"),
+    cardNode("hmc_faq", "4. HMC Sales FAQ Engine", "Excel KB • Deduplicate queries", 1420, 206, "blue", "📋"),
+    cardNode("hmc_model", "5. Live Transcription & Finance", "Features + Cash vs Retail Finance", 1720, 206, "blue", "💳"),
+    shapeNode("hmc_pin", "predefined", "6. REST API Invocation (Pin Code)", "4 nearest Hero Premia dealers", 2020, 210, "green", 220, 84),
+    shapeNode("hmc_offers", "predefined", "7. Offers & Exchange API", "Special offers + 2W valuation / fallback", 2320, 210, "green", 220, 84),
+    cardNode("hmc_visit", "8. Live Conversation & Test Ride", "Visit SMS + DL reminder / Thank You", 2620, 206, "green", "✅"),
+    shapeNode("hmc_db", "database", "9. Call Data Storage", "Recordings, HMC leads & CSAT", 2920, 206, "blue", 210, 88),
+  ];
+
+  const edges: FlowEdge[] = [
+    edge("e_hmc1", "hmc_sip", "hmc_priya", "#60a5fa", "dots", "SIP INVITE"),
+    edge("e_hmc2", "hmc_priya", "hmc_rec", "#10b981", "dots", "Greeting"),
+    edge("e_hmc3", "hmc_rec", "hmc_hours", "#60a5fa", "dots", "Disclosure"),
+    edge("e_hmc4_off", "hmc_hours", "hmc_offhour", "#94a3b8", "dots", "After 6 PM"),
+    edge("e_hmc4_on", "hmc_hours", "hmc_intent", "#10b981", "dots", "9AM–6PM"),
+    edge("e_hmc5_sales", "hmc_intent", "hmc_faq", "#10b981", "dots", "Sales"),
+    edge("e_hmc5_svc", "hmc_intent", "hmc_transfer", "#f43f5e", "dots", "Service / Parts / Complaint"),
+    edge("e_hmc5_vida", "hmc_intent", "hmc_vida", "#34d399", "dots", "VIDA EV"),
+    edge("e_hmc5_harley", "hmc_intent", "hmc_harley", "#f59e0b", "dots", "Harley"),
+    edge("e_hmc6", "hmc_faq", "hmc_model", "#60a5fa", "dots", "FAQ & Features"),
+    edge("e_hmc7", "hmc_model", "hmc_pin", "#60a5fa", "dots", "Pin Code"),
+    edge("e_hmc8", "hmc_pin", "hmc_offers", "#10b981", "dots", "Dealer Selected"),
+    edge("e_hmc9", "hmc_offers", "hmc_visit", "#10b981", "dots", "Offers & Exchange"),
+    edge("e_hmc10", "hmc_visit", "hmc_db", "#60a5fa", "dots", "Archive Lead"),
+  ];
+
+  return {
+    id: `hmc-inbound-${now}`,
+    name: "Hero MotoCorp — HMC Inbound AI Sales Bot",
+    createdAt: now,
+    updatedAt: now,
+    nodes,
+    edges,
+    theme: "dark",
+    callConfig: {
+      selectedScenarioId: "hmc-inbound-sales",
+    },
+  };
+}
+
 // Master Template Catalog
 export const TEMPLATE_CATALOG: TemplateMeta[] = [
+  {
+    id: "template-hmc-inbound",
+    name: "Hero MotoCorp — HMC Inbound Sales Bot",
+    category: "AI & Telecom",
+    description: "Complete HMC Advisor Priya flow: Sales FAQ, Retail Finance, Pin Code & Premia Dealers API, Offers, Exchange valuation, Test Ride & VIDA/Harley routing.",
+    icon: "🏍️",
+    badge: "Client Blueprint",
+    nodeCount: 15,
+    build: buildHmcInboundTemplate,
+  },
   {
     id: "template-ai-voice",
     name: "Worxpertise Enterprise AI Voice Platform",

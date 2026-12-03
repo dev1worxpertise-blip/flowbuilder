@@ -5,6 +5,31 @@ import { logActivity } from "../utils/activity.js";
 
 export const diagramsRouter = Router();
 
+async function readCallConfig(diagramId: string): Promise<unknown> {
+  try {
+    const rows = await prisma.$queryRaw<Array<{ callConfig: unknown }>>`
+      SELECT "callConfig" FROM "diagrams" WHERE id = ${diagramId} LIMIT 1
+    `;
+    return rows[0]?.callConfig ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeCallConfig(diagramId: string, callConfig: unknown): Promise<void> {
+  if (callConfig === undefined) return;
+  try {
+    const serialized = callConfig === null ? null : JSON.stringify(callConfig);
+    if (serialized === null) {
+      await prisma.$executeRaw`UPDATE "diagrams" SET "callConfig" = NULL WHERE id = ${diagramId}`;
+    } else {
+      await prisma.$executeRaw`UPDATE "diagrams" SET "callConfig" = ${serialized}::jsonb WHERE id = ${diagramId}`;
+    }
+  } catch (err) {
+    console.warn("writeCallConfig warning:", err);
+  }
+}
+
 // Public share endpoint - no authentication required!
 diagramsRouter.get("/share/:id", async (req: Request, res: Response): Promise<void> => {
   try {
@@ -27,7 +52,8 @@ diagramsRouter.get("/share/:id", async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    res.json({ diagram });
+    const callConfig = await readCallConfig(id);
+    res.json({ diagram: { ...diagram, ...(callConfig ? { callConfig } : {}) } });
   } catch (error) {
     console.error("Public share error:", error);
     res.status(500).json({ error: "Failed to fetch shared diagram" });
@@ -94,7 +120,8 @@ diagramsRouter.get("/:id", async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    res.json({ diagram });
+    const callConfig = await readCallConfig(id);
+    res.json({ diagram: { ...diagram, ...(callConfig ? { callConfig } : {}) } });
   } catch (error) {
     console.error("Get diagram error:", error);
     res.status(500).json({ error: "Failed to fetch diagram" });
@@ -104,7 +131,7 @@ diagramsRouter.get("/:id", async (req: AuthRequest, res: Response): Promise<void
 // Create a new diagram
 diagramsRouter.post("/", async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { id, name, nodes, edges, theme, thumbnail } = req.body;
+    const { id, name, nodes, edges, theme, thumbnail, callConfig } = req.body;
 
     const diagram = await prisma.diagram.create({
       data: {
@@ -118,9 +145,13 @@ diagramsRouter.post("/", async (req: AuthRequest, res: Response): Promise<void> 
       },
     });
 
+    if (callConfig !== undefined) {
+      await writeCallConfig(diagram.id, callConfig);
+    }
+
     await logActivity(req.userId!, "DIAGRAM_CREATED", `Created diagram "${diagram.name}"`, req.ip);
 
-    res.status(201).json({ diagram });
+    res.status(201).json({ diagram: { ...diagram, ...(callConfig ? { callConfig } : {}) } });
   } catch (error) {
     console.error("Create diagram error:", error);
     res.status(500).json({ error: "Failed to create diagram" });
@@ -131,7 +162,7 @@ diagramsRouter.post("/", async (req: AuthRequest, res: Response): Promise<void> 
 diagramsRouter.put("/:id", async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, nodes, edges, theme, thumbnail, isPublic } = req.body;
+    const { name, nodes, edges, theme, thumbnail, isPublic, callConfig } = req.body;
 
     const existing = await prisma.diagram.findUnique({
       where: { id },
@@ -163,9 +194,14 @@ diagramsRouter.put("/:id", async (req: AuthRequest, res: Response): Promise<void
       },
     });
 
+    if (callConfig !== undefined) {
+      await writeCallConfig(id, callConfig);
+    }
+
+    const persistedCallConfig = callConfig !== undefined ? callConfig : await readCallConfig(id);
     await logActivity(req.userId!, "DIAGRAM_UPDATED", `Updated diagram "${updated.name}"`, req.ip);
 
-    res.json({ diagram: updated });
+    res.json({ diagram: { ...updated, ...(persistedCallConfig ? { callConfig: persistedCallConfig } : {}) } });
   } catch (error) {
     console.error("Update diagram error:", error);
     res.status(500).json({ error: "Failed to update diagram" });

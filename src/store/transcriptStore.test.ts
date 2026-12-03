@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useTranscriptStore } from "./transcriptStore";
+import { useEditorStore } from "./editorStore";
+import { createEmptyDiagram } from "../types";
 
 describe("transcriptStore", () => {
   beforeEach(() => {
@@ -8,7 +10,9 @@ describe("transcriptStore", () => {
       isMinimized: false,
       viewMode: "live",
       selectedScenarioId: "hmc-inbound-sales",
+      activeDiagramId: null,
       customScenarios: {},
+      diagramCustomScenarios: {},
       revealedMessageIds: [],
       activeMessage: null,
     });
@@ -114,5 +118,39 @@ describe("transcriptStore", () => {
 
     const svcRes = useTranscriptStore.getState().injectInteractiveCustomerMessage("Service complaint help");
     expect(svcRes.botMessage.text).toContain("Please hold, I am transferring your call to an expert");
+  });
+
+  it("creates, deletes, and syncs custom client scripts per diagram into editorStore.callConfig", () => {
+    const diagram = createEmptyDiagram("HDFC Loan Bot Flow");
+    useEditorStore.getState().loadDiagram(diagram);
+    useTranscriptStore.getState().syncFromDiagram(diagram.id, diagram.name, diagram.callConfig);
+
+    // Smart default for FinTech/Loan diagram
+    expect(useTranscriptStore.getState().activeDiagramId).toBe(diagram.id);
+
+    // Create new custom client scenario
+    const created = useTranscriptStore.getState().createCustomScenario({
+      name: "HDFC Personal Loan",
+      callerName: "Vikram",
+      callerPhone: "+91 98111 22222",
+      advisorTier: "Advisor: Ananya",
+    });
+
+    expect(created.id.startsWith("custom_sc_")).toBe(true);
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe(created.id);
+    expect(useTranscriptStore.getState().viewMode).toBe("edit");
+
+    // Verify synced back to diagram.callConfig for cloud persistence
+    const savedConfig = useEditorStore.getState().diagram?.callConfig;
+    expect(savedConfig?.selectedScenarioId).toBe(created.id);
+    expect(savedConfig?.customScenarios?.[created.id]?.name).toBe("HDFC Personal Loan");
+
+    // All scenarios lists custom script first
+    expect(useTranscriptStore.getState().getAllScenarios().some((s) => s.id === created.id)).toBe(true);
+
+    // Delete custom script
+    useTranscriptStore.getState().deleteCustomScenario(created.id);
+    expect(useTranscriptStore.getState().selectedScenarioId).not.toBe(created.id);
+    expect(useEditorStore.getState().diagram?.callConfig?.customScenarios?.[created.id]).toBeUndefined();
   });
 });

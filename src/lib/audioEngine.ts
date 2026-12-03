@@ -256,16 +256,69 @@ export function isSpeechSynthesisSupported(): boolean {
 }
 
 let currentUtterance: SpeechSynthesisUtterance | null = null;
+let speechSessionId = 0;
 
 export function isSpeaking(): boolean {
   return currentUtterance !== null;
 }
 
 export function stopSpeech(): void {
+  speechSessionId += 1;
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
   currentUtterance = null;
+}
+
+/**
+ * Splits long text into natural <= maxLen character chunks so Chromium/Edge
+ * Web Speech API never hits its ~15-second single-utterance cutoff bug.
+ */
+export function splitSpeechChunks(text: string, maxLen = 140): string[] {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned) return [];
+  if (cleaned.length <= maxLen) return [cleaned];
+
+  const sentences = cleaned.split(/(?<=[.!?])\s+/);
+  const chunks: string[] = [];
+  let current = "";
+
+  const pushPiece = (piece: string) => {
+    const trimmed = piece.trim();
+    if (!trimmed) return;
+    if (!current) {
+      current = trimmed;
+    } else if (current.length + 1 + trimmed.length <= maxLen) {
+      current += ` ${trimmed}`;
+    } else {
+      chunks.push(current);
+      current = trimmed;
+    }
+  };
+
+  for (const sentence of sentences) {
+    if (sentence.length <= maxLen) {
+      pushPiece(sentence);
+      continue;
+    }
+
+    // Sub-split long sentences at commas/clauses
+    const clauses = sentence.split(/(?<=[,;:])\s+/);
+    for (const clause of clauses) {
+      if (clause.length <= maxLen) {
+        pushPiece(clause);
+        continue;
+      }
+      // Fallback split by words if a single clause exceeds maxLen
+      const words = clause.split(/\s+/);
+      for (const w of words) {
+        pushPiece(w);
+      }
+    }
+  }
+
+  if (current) chunks.push(current);
+  return chunks;
 }
 
 export interface VoiceNarrationOptions {
@@ -275,34 +328,9 @@ export interface VoiceNarrationOptions {
   pitch?: number;
 }
 
-/**
- * Speaks step title and description using natural voice synthesis
- */
-export function speakStep(
-  title: string,
-  subtitle = "",
-  options?: VoiceNarrationOptions
-): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return;
-  }
-
-  stopSpeech();
-
-  // Create clear, natural spoken sentence
-  const cleanTitle = title.replace(/^\d+(\.\d+)?\s*/, "").replace(/[|•]/g, " ");
-  let speechText = cleanTitle;
-  if (subtitle && subtitle.length > 2 && subtitle.length < 1000) {
-    speechText += `. ${subtitle}`;
-  }
-
-  const utterance = new SpeechSynthesisUtterance(speechText);
-  utterance.rate = options?.rate ?? 1.05; // Slightly confident, brisk pace
-  utterance.pitch = options?.pitch ?? 1.0;
-
-  // Pick high-quality English / Indian-English voice if available
+function pickNaturalVoice(): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices();
-  const naturalVoice =
+  return (
     voices.find((v) => v.lang === "en-IN" && (v.name.includes("Natural") || v.name.includes("Google"))) ||
     voices.find(
       (v) =>
@@ -313,26 +341,83 @@ export function speakStep(
           v.name.includes("Samantha") ||
           v.name.includes("Zira"))
     ) ||
-    voices.find((v) => v.lang.startsWith("en"));
+    voices.find((v) => v.lang.startsWith("en"))
+  );
+}
 
-  if (naturalVoice) {
-    utterance.voice = naturalVoice;
+/**
+ * Speaks step title and description using natural voice synthesis.
+ * Automatically chunks long dialogues so speech never cuts off mid-sentence.
+ */
+export function speakStep(
+  title: string,
+  subtitle = "",
+  options?: VoiceNarrationOptions
+): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    options?.onEnd?.();
+    return;
   }
 
-  utterance.onstart = () => {
-    options?.onStart?.();
-  };
+  stopSpeech();
+  const mySession = speechSessionId;
 
-  utterance.onend = () => {
+  // Create clear, natural spoken sentence
+  const cleanTitle = title.replace(/^\d+(\.\d+)?\s*/, "").replace(/[|•]/g, " ").trim();
+  let speechText = cleanTitle;
+  if (subtitle && subtitle.trim().length > 2 && subtitle.trim().length < 2000) {
+    speechText = cleanTitle ? `${cleanTitle}. ${subtitle.trim()}` : subtitle.trim();
+  }
+
+  const chunks = splitSpeechChunks(speechText, 140);
+  if (chunks.length === 0) {
     options?.onEnd?.();
-    currentUtterance = null;
+    return;
+  }
+
+  const voice = pickNaturalVoice();
+  const rate = options?.rate ?? 1.02;
+  const pitch = options?.pitch ?? 1.0;
+
+  let started = false;
+  let chunkIndex = 0;
+
+  const speakNextChunk = () => {
+    if (mySession !== speechSessionId) return;
+    if (chunkIndex >= chunks.length) {
+      currentUtterance = null;
+      options?.onEnd?.();
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
+    utterance.rate = rate;
+    utterance.pitch = pitch;
+    if (voice) utterance.voice = voice;
+
+    utterance.onstart = () => {
+      if (mySession !== speechSessionId) return;
+      if (!started) {
+        started = true;
+        options?.onStart?.();
+      }
+    };
+
+    utterance.onend = () => {
+      if (mySession !== speechSessionId) return;
+      chunkIndex += 1;
+      speakNextChunk();
+    };
+
+    utterance.onerror = () => {
+      if (mySession !== speechSessionId) return;
+      currentUtterance = null;
+      options?.onEnd?.();
+    };
+
+    currentUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
   };
 
-  utterance.onerror = () => {
-    options?.onEnd?.();
-    currentUtterance = null;
-  };
-
-  currentUtterance = utterance;
-  window.speechSynthesis.speak(utterance);
+  speakNextChunk();
 }

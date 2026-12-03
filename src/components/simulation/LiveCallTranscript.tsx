@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranscriptStore } from "../../store/transcriptStore";
 import { useEditorStore } from "../../store/editorStore";
 import { CALL_SCENARIOS, type TranscriptMessage } from "../../data/callScenarios";
-import { speakStep, stopSpeech } from "../../lib/audioEngine";
+import { speakStep, stopSpeech, isSpeaking } from "../../lib/audioEngine";
 import type { FlowNode } from "../../types";
 
 function findMatchingNodeId(
@@ -204,7 +204,7 @@ export function LiveCallTranscript() {
     setViewMode("full");
     const { botMessage } = injectInteractiveCustomerMessage(text.trim(), formatTime(seconds));
     triggerNodeHighlight(botMessage);
-    speakStep("Worxpertise AI Bot", botMessage.text, {
+    speakStep("", botMessage.text, {
       onStart: () => setSpeakingMessageId(botMessage.id),
       onEnd: () => setSpeakingMessageId(null),
     });
@@ -232,14 +232,7 @@ export function LiveCallTranscript() {
     stopDemoImmediately();
     setSpeakingMessageId(msg.id);
     triggerNodeHighlight(msg);
-    const speaker =
-      msg.sender === "customer"
-        ? scenario.caller.name
-        : msg.sender === "agent"
-        ? "Human Agent"
-        : msg.sender === "system"
-        ? "System"
-        : "Worxpertise AI Assistant";
+    const speaker = msg.sender === "system" ? "System" : "";
 
     speakStep(speaker, msg.text, {
       onEnd: () => setSpeakingMessageId(null),
@@ -266,30 +259,52 @@ export function LiveCallTranscript() {
       const el = document.getElementById(`cx-msg-${msg.id}`);
       el?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
 
-      const speaker =
-        msg.sender === "customer"
-          ? scenario.caller.name
-          : msg.sender === "agent"
-          ? "Human Agent"
-          : msg.sender === "system"
-          ? "System"
-          : scenario.id.startsWith("hmc-")
-          ? "Priya Advisor"
-          : "Worxpertise AI Bot";
+      const speaker = msg.sender === "system" ? "System" : "";
+      const initialWaitMs = Math.max(12000, msg.text.length * 160);
+      const startedAt = Date.now();
 
-      const maxWaitMs = Math.max(7000, msg.text.length * 90);
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, maxWaitMs);
+        let settled = false;
+        let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+        const resumeHeartbeat = setInterval(() => {
+          if (typeof window !== "undefined" && window.speechSynthesis?.paused) {
+            window.speechSynthesis.resume();
+          }
+        }, 3000);
+
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
+          clearInterval(resumeHeartbeat);
+          resolve();
+        };
+
+        const checkTimeout = () => {
+          if (settled || abortRef.current) {
+            finish();
+            return;
+          }
+          const elapsed = Date.now() - startedAt;
+          const stillSpeaking =
+            isSpeaking() ||
+            (typeof window !== "undefined" &&
+              (window.speechSynthesis?.speaking || window.speechSynthesis?.pending));
+          if (stillSpeaking && elapsed < 45000) {
+            safetyTimer = setTimeout(checkTimeout, 1000);
+          } else {
+            finish();
+          }
+        };
+
+        safetyTimer = setTimeout(checkTimeout, initialWaitMs);
         speakStep(speaker, msg.text, {
-          onEnd: () => {
-            clearTimeout(timer);
-            resolve();
-          },
+          onEnd: finish,
         });
       });
 
       if (abortRef.current) break;
-      await new Promise((r) => setTimeout(r, 650));
+      await new Promise((r) => setTimeout(r, 550));
       if (abortRef.current) break;
     }
 

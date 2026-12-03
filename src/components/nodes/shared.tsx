@@ -2,6 +2,9 @@ import { Fragment } from "react";
 import { Handle, Position } from "@xyflow/react";
 import { useEditorStore } from "../../store/editorStore";
 import { useSimulationStore } from "../../store/simulationStore";
+import { useThemeStore } from "../../store/themeStore";
+import { getEffectiveCanvasBg } from "../../lib/theme";
+import { isLightColor } from "../../types";
 
 /** Hover-reveal delete button. Parent must have the `group relative` classes. */
 export function DeleteButton({ id, className = "-top-2 -right-2" }: { id: string; className?: string }) {
@@ -89,23 +92,30 @@ export function SpotlightHighlight({ id }: { id: string }) {
   const isHighlighted = useEditorStore((s) => s.highlightedNodeId === id);
   const source = useEditorStore((s) => s.highlightSource);
   const label = useEditorStore((s) => s.highlightLabel);
+  const canvasColor = useEditorStore((s) => s.diagram?.canvasColor);
+  const theme = useThemeStore((s) => s.theme);
   if (!isHighlighted) return null;
 
   const isCallCx = source === "call-cx";
+  const isLight = isLightColor(getEffectiveCanvasBg(canvasColor, theme === "dark"));
 
   return (
     <>
       <div
-        className={`pointer-events-none absolute -inset-2.5 rounded-2xl ring-[5px] ring-offset-2 ring-offset-white dark:ring-offset-gray-950 animate-pulse z-30 transition-all ${
+        className={`pointer-events-none absolute -inset-2.5 rounded-2xl ring-[5px] ring-offset-2 animate-pulse z-30 transition-all ${
           isCallCx
-            ? "ring-[#c00000] dark:ring-sky-400 bg-[#c00000]/10 dark:bg-sky-400/15 shadow-[0_0_36px_rgba(192,0,0,0.75)] dark:shadow-[0_0_36px_rgba(56,189,248,0.9)]"
-            : "ring-amber-400 shadow-[0_0_35px_rgba(251,191,36,0.9)]"
+            ? isLight
+              ? "ring-[#c00000] ring-offset-white bg-[#c00000]/12 shadow-[0_0_32px_rgba(192,0,0,0.8)]"
+              : "ring-sky-400 ring-offset-gray-950 bg-sky-400/15 shadow-[0_0_36px_rgba(56,189,248,0.9)]"
+            : "ring-amber-400 ring-offset-gray-950 shadow-[0_0_35px_rgba(251,191,36,0.9)]"
         }`}
       />
       <div
         className={`pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[10.5px] font-black tracking-wider shadow-2xl z-40 whitespace-nowrap flex items-center gap-1.5 animate-bounce ${
           isCallCx
-            ? "bg-[#c00000] dark:bg-sky-400 text-white dark:text-slate-950 border-2 border-white dark:border-sky-100"
+            ? isLight
+              ? "bg-[#c00000] text-white border-2 border-white"
+              : "bg-sky-400 text-slate-950 border-2 border-sky-100"
             : "bg-amber-400 text-gray-950"
         }`}
       >

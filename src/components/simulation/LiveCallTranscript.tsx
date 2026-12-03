@@ -6,9 +6,25 @@ import type { FlowNode, TranscriptMessage } from "../../types";
 
 function findMatchingNodeId(
   nodes: FlowNode[] | undefined,
-  triggerKeywords: string[]
+  msg: TranscriptMessage
 ): { id: string; label: string } | null {
-  if (!nodes || nodes.length === 0 || !triggerKeywords || triggerKeywords.length === 0) {
+  if (!nodes || nodes.length === 0) {
+    return null;
+  }
+
+  // 1. Direct target node ID match (guarantees exact sequential mapping on client templates)
+  if (msg.targetNodeId) {
+    const exact = nodes.find((n) => n.id === msg.targetNodeId && n.type !== "group");
+    if (exact) {
+      const exactLabel = String(
+        (exact.data as any)?.title || (exact.data as any)?.label || exact.id
+      );
+      return { id: exact.id, label: exactLabel };
+    }
+  }
+
+  const triggerKeywords = msg.triggerNodeKeywords;
+  if (!triggerKeywords || triggerKeywords.length === 0) {
     return null;
   }
 
@@ -23,15 +39,16 @@ function findMatchingNodeId(
     const id = node.id.toLowerCase();
 
     let score = 0;
-    for (const kw of normalizedKeywords) {
+    normalizedKeywords.forEach((kw, idx) => {
+      const priorityBonus = Math.max(0, 6 - idx);
       if (title.includes(kw)) {
-        score += 10;
+        score += 10 + priorityBonus;
       } else if (subtitle.includes(kw)) {
-        score += 5;
+        score += 5 + Math.floor(priorityBonus / 2);
       } else if (id.includes(kw)) {
         score += 2;
       }
-    }
+    });
 
     if (score > 0 && (!bestMatch || score > bestMatch.score)) {
       bestMatch = { node, score };
@@ -125,8 +142,8 @@ export function LiveCallTranscript() {
   // Trigger glowing architecture node pulse matching message
   const triggerNodeHighlight = useCallback(
     (msg: TranscriptMessage, persistent = false) => {
-      if (!canvasSyncEnabled || !diagram || !msg.triggerNodeKeywords?.length) return;
-      const match = findMatchingNodeId(diagram.nodes, msg.triggerNodeKeywords);
+      if (!canvasSyncEnabled || !diagram) return;
+      const match = findMatchingNodeId(diagram.nodes, msg);
       if (match) {
         if (persistent) {
           setHighlightedNodeId(match.id, "call-cx", match.label);
@@ -272,6 +289,7 @@ export function LiveCallTranscript() {
     setIsPlayingDemo(true);
     setViewMode("full");
     revealAllMessages();
+    await new Promise((r) => setTimeout(r, 60));
 
     for (let i = 0; i < scenario.messages.length; i++) {
       if (abortRef.current) break;
@@ -825,7 +843,7 @@ export function LiveCallTranscript() {
           </div>
         ) : (
           displayedMessages.map((msg) => {
-            const matchedNode = findMatchingNodeId(diagram?.nodes, msg.triggerNodeKeywords);
+            const matchedNode = findMatchingNodeId(diagram?.nodes, msg);
             const isSpeakingThis = speakingMessageId === msg.id;
 
             if (msg.sender === "system") {

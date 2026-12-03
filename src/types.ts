@@ -210,6 +210,7 @@ export interface TranscriptMessage {
   text: string;
   subtext?: string;
   timeOffset: string;
+  targetNodeId?: string;
   triggerNodeKeywords: string[];
   latencyMs?: number;
 }

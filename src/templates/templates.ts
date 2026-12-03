@@ -749,11 +749,12 @@ export function buildHmcInboundTemplate(): Diagram {
     cardNode("hmc_vida", "VIDA EV Router", "Destini/Xoom or 1800-266-8432", 1420, 440, "green", "⚡"),
     cardNode("hmc_harley", "Harley-Davidson Desk", "Support: 1800-103-8903", 1720, 440, "amber", "🏍️"),
     cardNode("hmc_faq", "4. HMC Sales FAQ Engine", "Excel KB • Deduplicate queries", 1420, 206, "blue", "📋"),
-    cardNode("hmc_model", "5. Live Transcription & Finance", "Features + Cash vs Retail Finance", 1720, 206, "blue", "💳"),
-    shapeNode("hmc_pin", "predefined", "6. REST API Invocation (Pin Code)", "4 nearest Hero Premia dealers", 2020, 210, "green", 220, 84),
-    shapeNode("hmc_offers", "predefined", "7. Offers & Exchange API", "Special offers + 2W valuation / fallback", 2320, 210, "green", 220, 84),
-    cardNode("hmc_visit", "8. Live Conversation & Test Ride", "Visit SMS + DL reminder / Thank You", 2620, 206, "green", "✅"),
-    shapeNode("hmc_db", "database", "9. Call Data Storage", "Recordings, HMC leads & CSAT", 2920, 206, "blue", 210, 88),
+    cardNode("hmc_model", "5. Features & Retail Finance", "Model features, Cash vs Finance", 1720, 206, "blue", "💳"),
+    shapeNode("hmc_pin", "predefined", "6. Pin Code & Premia API", "4 nearest dealers (Premia filter)", 2020, 210, "green", 220, 84),
+    cardNode("hmc_visit", "7. Dealer Visit Schedule", "Select dealer, date & schedule SMS", 2320, 206, "blue", "📅"),
+    shapeNode("hmc_offers", "predefined", "8. Offers & Exchange API", "Special offers + 2W valuation / fallback", 2620, 210, "green", 220, 84),
+    cardNode("hmc_closing", "9. Test Ride & Closing", "DL reminder (Test Ride) / Thank You", 2920, 206, "green", "✅"),
+    shapeNode("hmc_db", "database", "10. Call Data Storage", "Recordings, HMC leads & CSAT", 3220, 206, "blue", 210, 88),
   ];
 
   const edges: FlowEdge[] = [
@@ -768,9 +769,10 @@ export function buildHmcInboundTemplate(): Diagram {
     edge("e_hmc5_harley", "hmc_intent", "hmc_harley", "#f59e0b", "dots", "Harley"),
     edge("e_hmc6", "hmc_faq", "hmc_model", "#60a5fa", "dots", "FAQ & Features"),
     edge("e_hmc7", "hmc_model", "hmc_pin", "#60a5fa", "dots", "Pin Code"),
-    edge("e_hmc8", "hmc_pin", "hmc_offers", "#10b981", "dots", "Dealer Selected"),
-    edge("e_hmc9", "hmc_offers", "hmc_visit", "#10b981", "dots", "Offers & Exchange"),
-    edge("e_hmc10", "hmc_visit", "hmc_db", "#60a5fa", "dots", "Archive Lead"),
+    edge("e_hmc8", "hmc_pin", "hmc_visit", "#10b981", "dots", "4 Nearest Dealers"),
+    edge("e_hmc9", "hmc_visit", "hmc_offers", "#60a5fa", "dots", "Visit Scheduled"),
+    edge("e_hmc10", "hmc_offers", "hmc_closing", "#10b981", "dots", "Offers & Exchange"),
+    edge("e_hmc11", "hmc_closing", "hmc_db", "#60a5fa", "dots", "Archive Lead"),
   ];
 
   return {
@@ -793,10 +795,10 @@ export const TEMPLATE_CATALOG: TemplateMeta[] = [
     id: "template-hmc-inbound",
     name: "Hero MotoCorp — HMC Inbound Sales Bot",
     category: "AI & Telecom",
-    description: "Complete HMC Advisor Priya flow: Sales FAQ, Retail Finance, Pin Code & Premia Dealers API, Offers, Exchange valuation, Test Ride & VIDA/Harley routing.",
+    description: "Complete HMC Advisor Priya flow: Sales FAQ, Retail Finance, Pin Code & Premia Dealers API, Dealer Visit, Offers, Exchange valuation, Test Ride & VIDA/Harley routing.",
     icon: "🏍️",
     badge: "Client Blueprint",
-    nodeCount: 15,
+    nodeCount: 16,
     build: buildHmcInboundTemplate,
   },
   {

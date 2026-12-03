@@ -127,4 +127,48 @@ describe("exportInteractiveHtml", () => {
     spy.mockRestore();
     vi.unstubAllGlobals();
   });
+
+  it("embeds interactive Call CX simulator, QoS metrics, and diagram custom callConfig", () => {
+    const diagram = createEmptyDiagram("Hero MotoCorp — HMC Inbound Voice Bot");
+    diagram.callConfig = {
+      selectedScenarioId: "custom-client-1",
+      customScenarios: {
+        "custom-client-1": {
+          id: "custom-client-1",
+          name: "Custom Client Script",
+          shortLabel: "Custom Client",
+          description: "Client-specific script",
+          icon: "🌟",
+          caller: { name: "Ananya", phone: "+91 99999 00000", verified: true, tier: "Advisor: Priya" },
+          messages: [
+            {
+              id: "c1",
+              sender: "bot",
+              text: "Namaskar! Welcome to custom client bot.",
+              timeOffset: "00:02",
+              targetNodeId: "node_1",
+              triggerNodeKeywords: ["greeting", "welcome"],
+            },
+          ],
+        },
+      },
+    };
+
+    const html = exportInteractiveHtml(diagram);
+    expect(html).toContain('id="btn-call-cx"');
+    expect(html).toContain('id="call-cx-panel"');
+    expect(html).toContain('id="cx-qos-bar"');
+    expect(html).toContain("Audio MOS");
+    expect(html).toContain("Custom Client Script");
+    expect(html).toContain("Namaskar! Welcome to custom client bot.");
+    expect(html).toContain("hmc-inbound-sales");
+    expect(html).toContain("function splitCxSpeechChunks(");
+    expect(html).toContain("function playCxDemo(");
+    expect(html).toContain("function findMatchingCxNode(");
+
+    // Ensure embedded <script> compiles without JS syntax errors
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).toBeTruthy();
+    expect(() => new Function(scriptMatch![1])).not.toThrow();
+  });
 });

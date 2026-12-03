@@ -1,3 +1,4 @@
+import { CALL_SCENARIOS, type CallScenario } from "../data/callScenarios";
 import type { Diagram, FlowNode, Accent, NodeHealthStatus } from "../types";
 import { diagramBounds, sanitizeFilename } from "./exportDiagram";
 import { buildGuidedTour } from "./guidedTour";
@@ -483,11 +484,68 @@ export function exportInteractiveHtml(
     )
     .join("");
 
+  // Merge built-in scenarios with any per-diagram custom scenarios attached via Call CX
+  const customMap = diagram.callConfig?.customScenarios || {};
+  const mergedScenarios: (CallScenario & { isCustom?: boolean })[] = [];
+  const seenScenarioIds = new Set<string>();
+
+  for (const s of CALL_SCENARIOS) {
+    const customOverride = customMap[s.id];
+    if (customOverride) {
+      mergedScenarios.push({ ...customOverride, isCustom: true });
+    } else {
+      mergedScenarios.push({ ...s, isCustom: false });
+    }
+    seenScenarioIds.add(s.id);
+  }
+  for (const [id, s] of Object.entries(customMap)) {
+    if (!seenScenarioIds.has(id)) {
+      mergedScenarios.push({ ...s, isCustom: true });
+    }
+  }
+
+  const lowerDiagramName = (diagram.name || "").toLowerCase();
+  const inferredScenarioId =
+    lowerDiagramName.includes("hero") || lowerDiagramName.includes("hmc") || lowerDiagramName.includes("voice")
+      ? "hmc-inbound-sales"
+      : lowerDiagramName.includes("acd") || lowerDiagramName.includes("routing") || lowerDiagramName.includes("call center")
+        ? "telecom-acd"
+        : lowerDiagramName.includes("fraud") || lowerDiagramName.includes("fintech") || lowerDiagramName.includes("kyc") || lowerDiagramName.includes("banking")
+          ? "fraud-verification"
+          : lowerDiagramName.includes("outbound") || lowerDiagramName.includes("campaign")
+            ? "outbound-campaign"
+            : CALL_SCENARIOS[0]?.id || "hmc-inbound-sales";
+
+  const requestedScenarioId = diagram.callConfig?.selectedScenarioId;
+  const defaultScenarioId =
+    requestedScenarioId && mergedScenarios.some((s) => s.id === requestedScenarioId)
+      ? requestedScenarioId
+      : inferredScenarioId;
+
   // Clean JSON data for embedding with safe script tag escaping
   const embeddedData = JSON.stringify({
     name: diagram.name,
     canvasColor: canvasBg,
     bounds,
+    defaultScenarioId,
+    callScenarios: mergedScenarios.map((s) => ({
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      icon: s.icon,
+      isCustom: Boolean(s.isCustom),
+      caller: s.caller,
+      messages: s.messages.map((m) => ({
+        id: m.id,
+        sender: m.sender,
+        text: m.text,
+        subtext: m.subtext || "",
+        timeOffset: m.timeOffset,
+        latencyMs: m.latencyMs,
+        targetNodeId: m.targetNodeId,
+        triggerNodeKeywords: m.triggerNodeKeywords || [],
+      })),
+    })),
     tour: tour.map((t) => ({
       index: t.index,
       nodeId: t.node.id,
@@ -708,9 +766,192 @@ export function exportInteractiveHtml(
     }
     #radar-viewport-rect { fill: rgba(192,0,0,0.25); stroke: #c00000; stroke-width: 1.5; }
 
+    /* CUSTOMER CALL EXPERIENCE (CALL CX) FLOATING DRAWER */
+    .btn-callcx {
+      background: linear-gradient(135deg, #c00000 0%, #991b1b 100%);
+      color: #ffffff; border-color: #f87171;
+      box-shadow: 0 0 12px rgba(192, 0, 0, 0.35);
+    }
+    .btn-callcx:hover { background: #a00000; color: #ffffff; border-color: #fca5a5; }
+    .btn-callcx.cx-open {
+      background: #0284c7; border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+
+    #call-cx-panel {
+      position: fixed; top: 68px; right: 20px; width: 410px; max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 90px); z-index: 920;
+      display: none; flex-direction: column;
+      background: rgba(11, 15, 25, 0.96); color: #f8fafc;
+      border: 1px solid #263147; border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 24px rgba(192, 0, 0, 0.16);
+      backdrop-filter: blur(14px); overflow: hidden;
+    }
+    #call-cx-panel.open { display: flex; }
+    #call-cx-panel * { user-select: text; }
+
+    .cx-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 11px 14px; background: #101623; border-bottom: 1px solid #1e293b;
+    }
+    .cx-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .cx-icon-badge {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+      background: rgba(192, 0, 0, 0.22); border: 1px solid rgba(248, 113, 113, 0.45);
+    }
+    .cx-title { font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #f8fafc; }
+    .cx-sub { font-size: 9.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cx-hdr-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .cx-timer {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 9999px;
+      font-size: 10px; font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.35); color: #34d399;
+    }
+    .cx-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; animation: pulseGlow 1.2s infinite; }
+    .cx-pill-btn {
+      padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: 700; cursor: pointer;
+      border: 1px solid #334155; background: #1e293b; color: #cbd5e1; transition: all 0.15s;
+    }
+    .cx-pill-btn:hover { color: #ffffff; border-color: #64748b; }
+    .cx-pill-btn.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .cx-icon-btn {
+      width: 24px; height: 24px; border-radius: 6px; border: none; background: transparent;
+      color: #94a3b8; cursor: pointer; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .cx-icon-btn:hover { background: #1e293b; color: #f87171; }
+
+    .cx-qos-bar {
+      display: none; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 8px 12px; background: #090d16; border-bottom: 1px solid #1e293b; text-align: center;
+    }
+    .cx-qos-bar.open { display: grid; }
+    .cx-qos-card {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #1e293b; border-radius: 7px; padding: 5px 4px;
+    }
+    .cx-qos-lbl { font-size: 8.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
+    .cx-qos-val { font-size: 11px; font-family: ui-monospace, monospace; font-weight: 800; color: #34d399; margin-top: 1px; }
+
+    .cx-meta-bar {
+      padding: 9px 12px; background: #090d15; border-bottom: 1px solid #1e293b;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .cx-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cx-lbl { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.4px; }
+    .cx-select {
+      flex: 1; max-width: 260px; background: #111827; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700; outline: none; cursor: pointer;
+    }
+    .cx-select:focus { border-color: #c00000; }
+    .cx-caller-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 9px; border-radius: 9px; background: rgba(18, 25, 39, 0.85); border: 1px solid #1e293b;
+      font-size: 10.5px;
+    }
+    .cx-caller-name { font-weight: 700; color: #e2e8f0; }
+    .cx-caller-phone { font-family: ui-monospace, monospace; font-size: 10px; color: #94a3b8; margin-left: 4px; }
+    .cx-tier-pill {
+      padding: 2px 7px; border-radius: 9999px; font-size: 9px; font-weight: 700;
+      background: rgba(8, 47, 73, 0.7); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc;
+    }
+
+    .cx-tabs {
+      display: inline-flex; background: #0f172a; border: 1px solid #1e293b; border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .cx-tab {
+      border: none; background: transparent; color: #94a3b8; font-size: 10px; font-weight: 700;
+      padding: 4px 8px; border-radius: 5px; cursor: pointer; transition: all 0.15s;
+    }
+    .cx-tab.active { background: #c00000; color: #ffffff; }
+    .cx-play-btn {
+      border: 1px solid rgba(248, 113, 113, 0.4); background: #c00000; color: #ffffff;
+      border-radius: 7px; padding: 5px 10px; font-size: 10.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .cx-play-btn:hover { background: #a00000; }
+    .cx-play-btn.playing { background: #dc2626; animation: pulseGlow 1.2s infinite; }
+
+    .cx-messages {
+      flex: 1; min-height: 190px; max-height: 330px; overflow-y: auto; padding: 11px 12px;
+      display: flex; flex-direction: column; gap: 8px; background: #0b0f19;
+    }
+    .cx-msg-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .cx-msg-wrap.bot { align-items: flex-start; }
+    .cx-msg-wrap.customer { align-items: flex-end; }
+    .cx-msg-wrap.system { align-items: stretch; }
+
+    .cx-bubble {
+      max-width: 90%; border-radius: 12px; padding: 8px 10px; font-size: 11.5px; line-height: 1.45;
+      border: 1px solid #334155; transition: all 0.2s;
+    }
+    .cx-bubble.bot { background: rgba(127, 29, 29, 0.26); border-color: rgba(248, 113, 113, 0.35); color: #f8fafc; }
+    .cx-bubble.customer { background: #1e293b; border-color: #475569; color: #f8fafc; }
+    .cx-bubble.system {
+      max-width: 100%; background: rgba(6, 78, 59, 0.24); border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0;
+      font-size: 10.5px;
+    }
+    .cx-bubble.active-speaking {
+      box-shadow: 0 0 0 2px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+    .cx-msg-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;
+      font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .cx-msg-sender.bot { color: #fca5a5; }
+    .cx-msg-sender.customer { color: #93c5fd; }
+    .cx-msg-tools { display: inline-flex; align-items: center; gap: 5px; }
+    .cx-lat {
+      font-family: ui-monospace, monospace; font-size: 8.5px; padding: 1px 4px; border-radius: 4px;
+      background: rgba(16, 185, 129, 0.16); color: #34d399;
+    }
+    .cx-speak-one {
+      border: none; background: transparent; color: #94a3b8; cursor: pointer; font-size: 11px; padding: 0 2px;
+    }
+    .cx-speak-one:hover { color: #38bdf8; }
+    .cx-subtext { font-size: 9.5px; color: #6ee7b7; opacity: 0.85; margin-top: 3px; font-family: ui-monospace, monospace; }
+    .cx-node-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px;
+      font-size: 9.5px; font-weight: 700; cursor: pointer;
+      background: rgba(14, 165, 233, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc;
+    }
+    .cx-node-chip:hover { background: #0284c7; color: #ffffff; }
+
+    .cx-composer {
+      border-top: 1px solid #1e293b; background: rgba(16, 22, 37, 0.98); padding: 9px 11px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .cx-prompts {
+      display: flex; align-items: center; gap: 5px; overflow-x: auto; padding-bottom: 2px;
+    }
+    .cx-prompt-chip {
+      flex-shrink: 0; border-radius: 9999px; border: 1px solid #334155; background: #0f172a;
+      color: #cbd5e1; padding: 3px 9px; font-size: 10px; cursor: pointer; white-space: nowrap;
+    }
+    .cx-prompt-chip:hover { border-color: #38bdf8; color: #ffffff; }
+    .cx-input-row { display: flex; align-items: center; gap: 6px; }
+    .cx-input {
+      flex: 1; background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      padding: 6px 9px; font-size: 11.5px; color: #ffffff; outline: none;
+    }
+    .cx-input:focus { border-color: #c00000; }
+    .cx-send-btn {
+      background: #c00000; color: #ffffff; border: none; border-radius: 8px;
+      padding: 6px 11px; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    .cx-send-btn:hover { background: #a00000; }
+
+    .cx-footer {
+      border-top: 1px solid #1e293b; background: #0d121f; padding: 7px 12px;
+      display: flex; align-items: center; justify-content: space-between; font-size: 10px;
+    }
+    .cx-footer-btns { display: flex; align-items: center; gap: 10px; }
+    .cx-link-btn { border: none; background: transparent; color: #94a3b8; font-weight: 700; cursor: pointer; font-size: 10px; }
+    .cx-link-btn:hover { color: #ffffff; }
+
     /* PRINT STYLES */
     @media print {
-      header, .zoom-toolbar, #sim-hud, #side-drawer, #radar-box { display: none !important; }
+      header, .zoom-toolbar, #sim-hud, #side-drawer, #radar-box, #call-cx-panel { display: none !important; }
       #canvas-container { top: 0 !important; }
     }
   </style>
@@ -746,6 +987,11 @@ export function exportInteractiveHtml(
         <span id="sfx-icon">🔊</span> <span>SFX</span>
       </button>
 
+      <!-- Customer Call CX Simulator Button -->
+      <button class="btn btn-callcx" id="btn-call-cx" title="Open Customer Call Experience (CX) Simulator">
+        <span>🎧</span> <span>Call CX</span>
+      </button>
+
       <!-- AI Voice Narration Button -->
       <button class="btn" id="btn-voice" title="Toggle AI Voice Bot Narration">
         <span id="voice-icon">🎙️</span> <span>Voice</span>
@@ -773,6 +1019,72 @@ export function exportInteractiveHtml(
       </button>
     </div>
   </header>
+
+  <!-- CUSTOMER CALL EXPERIENCE (CX) FLOATING SIMULATOR -->
+  <aside id="call-cx-panel" aria-label="Customer Call Experience Simulator">
+    <div class="cx-header">
+      <div class="cx-brand">
+        <div class="cx-icon-badge">🎧</div>
+        <div style="min-width:0;">
+          <div class="cx-title">Customer Call Experience (CX)</div>
+          <div class="cx-sub">What the caller &amp; AI voice bot hear &amp; speak</div>
+        </div>
+      </div>
+      <div class="cx-hdr-actions">
+        <span class="cx-timer"><span class="cx-dot"></span> <span id="cx-timer-text">00:00</span></span>
+        <button class="cx-pill-btn active" id="cx-sync-btn" title="Auto-pan &amp; highlight active node in flowchart">📍 Sync</button>
+        <button class="cx-pill-btn" id="cx-qos-btn" title="Toggle Telephony QoS &amp; CSAT Metrics">📊 QoS</button>
+        <button class="cx-icon-btn" id="cx-min-btn" title="Minimize">_</button>
+        <button class="cx-icon-btn" id="cx-close-btn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="cx-qos-bar" id="cx-qos-bar">
+      <div class="cx-qos-card"><div class="cx-qos-lbl">Audio MOS</div><div class="cx-qos-val">4.4 / 5.0</div></div>
+      <div class="cx-qos-card"><div class="cx-qos-lbl">Codec</div><div class="cx-qos-val" style="color:#38bdf8;">Opus 48k</div></div>
+      <div class="cx-qos-card"><div class="cx-qos-lbl">Sentiment</div><div class="cx-qos-val">96% 😊</div></div>
+      <div class="cx-qos-card"><div class="cx-qos-lbl">FCR Res.</div><div class="cx-qos-val" style="color:#fcd34d;">100% ✓</div></div>
+    </div>
+
+    <div id="cx-body" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+      <div class="cx-meta-bar">
+        <div class="cx-row">
+          <label class="cx-lbl" for="cx-scenario-select">Voice Scenario:</label>
+          <select class="cx-select" id="cx-scenario-select"></select>
+        </div>
+        <div class="cx-caller-strip">
+          <div>👤 <span class="cx-caller-name" id="cx-caller-name">Caller</span><span class="cx-caller-phone" id="cx-caller-phone"></span></div>
+          <span class="cx-tier-pill" id="cx-caller-tier">AI Agent</span>
+        </div>
+        <div class="cx-row">
+          <div class="cx-tabs">
+            <button class="cx-tab active" id="cx-tab-live">🟢 Live Sync (<span id="cx-live-count">0</span>)</button>
+            <button class="cx-tab" id="cx-tab-full">📜 Full Script (<span id="cx-full-count">0</span>)</button>
+          </div>
+          <button class="cx-play-btn" id="cx-play-btn">▶ Listen Demo</button>
+        </div>
+      </div>
+
+      <div class="cx-messages" id="cx-messages"></div>
+
+      <div class="cx-composer">
+        <div class="cx-prompts" id="cx-prompts"></div>
+        <div class="cx-input-row">
+          <input type="text" class="cx-input" id="cx-input" placeholder="Type or speak as caller..." />
+          <button class="cx-send-btn" id="cx-send-btn">Send 🎙️</button>
+        </div>
+      </div>
+
+      <div class="cx-footer">
+        <div class="cx-footer-btns">
+          <button class="cx-link-btn" id="cx-reset-btn">↺ Reset</button>
+          <button class="cx-link-btn" id="cx-copy-btn">📋 Copy Log</button>
+          <button class="cx-link-btn" id="cx-export-btn">💾 .txt</button>
+        </div>
+        <span style="color:#64748b;font-weight:700;" id="cx-status-pill">🟢 Flow Synced</span>
+      </div>
+    </div>
+  </aside>
 
   <!-- VIEWPORT CANVAS -->
   <div id="canvas-container">
@@ -1073,6 +1385,9 @@ export function exportInteractiveHtml(
         focusNode(step.nodeId, 450);
         playStepSound(step.title, step.kind);
         speakStep(step.title, step.subtitle);
+        if (typeof syncCxWithTourStep === "function") {
+          syncCxWithTourStep(step);
+        }
       }
 
       function nextStep() {
@@ -1422,6 +1737,536 @@ export function exportInteractiveHtml(
           utterance.onerror = () => { if (waveEl) waveEl.style.display = "none"; };
           window.speechSynthesis.speak(utterance);
         } catch (e) {}
+      }
+
+      // 8. CUSTOMER CALL EXPERIENCE (CALL CX) SIMULATOR
+      const cxPanel = document.getElementById("call-cx-panel");
+      const cxBtn = document.getElementById("btn-call-cx");
+      const cxBody = document.getElementById("cx-body");
+      const cxQosBar = document.getElementById("cx-qos-bar");
+      const cxScenarioSelect = document.getElementById("cx-scenario-select");
+      const cxMessagesEl = document.getElementById("cx-messages");
+      const cxPromptsEl = document.getElementById("cx-prompts");
+      const cxInputEl = document.getElementById("cx-input");
+      const cxPlayBtn = document.getElementById("cx-play-btn");
+      const cxTimerEl = document.getElementById("cx-timer-text");
+
+      const cxScenarios = Array.isArray(DATA.callScenarios) ? DATA.callScenarios : [];
+      let cxScenarioId = DATA.defaultScenarioId || (cxScenarios[0] && cxScenarios[0].id) || "";
+      let cxViewMode = "full";
+      let cxSyncEnabled = true;
+      let cxQosOpen = false;
+      let cxMinimized = false;
+      let cxPlaying = false;
+      let cxDemoToken = 0;
+      let cxRevealedCount = 1;
+      let cxActiveMsgId = null;
+      let cxSeconds = 0;
+      let cxTimerHandle = null;
+      let cxLastHighlightedEl = null;
+
+      function escHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function getActiveCxScenario() {
+        return cxScenarios.find((s) => s.id === cxScenarioId) || cxScenarios[0] || {
+          id: "empty",
+          name: "Default Flow",
+          caller: { name: "Caller", phone: "", tier: "AI Agent" },
+          messages: [],
+        };
+      }
+
+      function formatCxTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return m + ":" + s;
+      }
+
+      function startCxTimer() {
+        if (cxTimerHandle) return;
+        cxTimerHandle = setInterval(() => {
+          cxSeconds += 1;
+          if (cxTimerEl) cxTimerEl.textContent = formatCxTime(cxSeconds);
+        }, 1000);
+      }
+
+      function stopCxTimer() {
+        if (cxTimerHandle) {
+          clearInterval(cxTimerHandle);
+          cxTimerHandle = null;
+        }
+      }
+
+      function findMatchingCxNode(msg) {
+        if (!DATA.nodes || DATA.nodes.length === 0 || !msg) return null;
+        if (msg.targetNodeId) {
+          const exact = DATA.nodes.find((n) => n.id === msg.targetNodeId && n.kind !== "group");
+          if (exact) return { id: exact.id, label: exact.title || exact.id };
+        }
+        const keywords = Array.isArray(msg.triggerNodeKeywords) ? msg.triggerNodeKeywords : [];
+        if (keywords.length === 0) return null;
+        const norm = keywords.map((k) => String(k).toLowerCase().trim()).filter(Boolean);
+        let best = null;
+        DATA.nodes.forEach((node) => {
+          if (node.kind === "group") return;
+          const title = String(node.title || "").toLowerCase();
+          const sub = String(node.subtitle || "").toLowerCase();
+          const nid = String(node.id || "").toLowerCase();
+          let score = 0;
+          norm.forEach((kw, idx) => {
+            const bonus = Math.max(0, 6 - idx);
+            if (title.indexOf(kw) !== -1) score += 10 + bonus;
+            else if (sub.indexOf(kw) !== -1) score += 5 + Math.floor(bonus / 2);
+            else if (nid.indexOf(kw) !== -1) score += 2;
+          });
+          if (score > 0 && (!best || score > best.score)) {
+            best = { id: node.id, label: node.title || node.id, score: score };
+          }
+        });
+        return best;
+      }
+
+      function highlightCxFlowNode(nodeId) {
+        if (cxLastHighlightedEl) {
+          cxLastHighlightedEl.classList.remove("node-highlighted");
+          cxLastHighlightedEl = null;
+        }
+        if (!nodeId) return;
+        focusNode(nodeId, 450);
+        const nodeEl = document.getElementById("node-" + nodeId);
+        if (nodeEl) {
+          nodeEl.classList.add("node-highlighted");
+          cxLastHighlightedEl = nodeEl;
+        }
+      }
+
+      function splitCxSpeechChunks(text, maxLen) {
+        const limit = maxLen || 140;
+        const cleaned = String(text || "").replace(/\\s+/g, " ").trim();
+        if (!cleaned) return [];
+        if (cleaned.length <= limit) return [cleaned];
+        const sentences = cleaned.split(/(?<=[.!?])\\s+/);
+        const chunks = [];
+        let current = "";
+        function pushPiece(piece) {
+          const t = piece.trim();
+          if (!t) return;
+          if (!current) current = t;
+          else if (current.length + 1 + t.length <= limit) current += " " + t;
+          else { chunks.push(current); current = t; }
+        }
+        sentences.forEach((sentence) => {
+          if (sentence.length <= limit) { pushPiece(sentence); return; }
+          sentence.split(/(?<=[,;:])\\s+/).forEach((clause) => {
+            if (clause.length <= limit) { pushPiece(clause); return; }
+            clause.split(/\\s+/).forEach(pushPiece);
+          });
+        });
+        if (current) chunks.push(current);
+        return chunks;
+      }
+
+      function pickCxVoice() {
+        if (!window.speechSynthesis) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        return (
+          voices.find((v) => v.lang === "en-IN" && (v.name.indexOf("Natural") !== -1 || v.name.indexOf("Google") !== -1)) ||
+          voices.find((v) => v.lang.startsWith("en") && (v.name.indexOf("Google") !== -1 || v.name.indexOf("Natural") !== -1 || v.name.indexOf("Zira") !== -1)) ||
+          voices.find((v) => v.lang.startsWith("en")) ||
+          null
+        );
+      }
+
+      function speakCxChunked(text, rate, pitch, token, onDone) {
+        if (!window.speechSynthesis || token !== cxDemoToken) {
+          if (onDone) onDone();
+          return;
+        }
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        const chunks = splitCxSpeechChunks(text, 140);
+        if (chunks.length === 0) {
+          if (onDone) onDone();
+          return;
+        }
+        let idx = 0;
+        const voice = pickCxVoice();
+        function speakNext() {
+          if (token !== cxDemoToken || idx >= chunks.length) {
+            if (onDone && token === cxDemoToken) onDone();
+            return;
+          }
+          try {
+            const u = new SpeechSynthesisUtterance(chunks[idx]);
+            if (voice) u.voice = voice;
+            u.rate = rate || 1.04;
+            u.pitch = pitch || 1.0;
+            u.onend = () => { idx += 1; speakNext(); };
+            u.onerror = () => { idx += 1; speakNext(); };
+            window.speechSynthesis.speak(u);
+          } catch (e) {
+            idx += 1;
+            speakNext();
+          }
+        }
+        speakNext();
+      }
+
+      function waitMsOrSpeech(ms, token) {
+        return new Promise((resolve) => {
+          const started = Date.now();
+          function check() {
+            if (token !== cxDemoToken) { resolve(); return; }
+            const elapsed = Date.now() - started;
+            const stillSpeaking = window.speechSynthesis && window.speechSynthesis.speaking;
+            if (elapsed >= ms && !stillSpeaking) { resolve(); return; }
+            if (elapsed >= 45000) { resolve(); return; }
+            setTimeout(check, 120);
+          }
+          setTimeout(check, Math.min(ms, 180));
+        });
+      }
+
+      function stopCxDemo() {
+        cxDemoToken += 1;
+        cxPlaying = false;
+        cxActiveMsgId = null;
+        stopCxTimer();
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+        if (cxPlayBtn) {
+          cxPlayBtn.textContent = "▶ Listen Demo";
+          cxPlayBtn.classList.remove("playing");
+        }
+        renderCxMessages();
+      }
+
+      function renderCxScenarioOptions() {
+        if (!cxScenarioSelect) return;
+        cxScenarioSelect.innerHTML = cxScenarios
+          .map((s) => {
+            const label = (s.icon || "🎧") + " " + s.name + (s.isCustom ? " ★" : "");
+            return '<option value="' + escHtml(s.id) + '">' + escHtml(label) + "</option>";
+          })
+          .join("");
+        cxScenarioSelect.value = cxScenarioId;
+      }
+
+      function renderCxPrompts() {
+        if (!cxPromptsEl) return;
+        const sc = getActiveCxScenario();
+        const isHmc = String(sc.id || "").indexOf("hmc-") === 0;
+        const chips = isHmc
+          ? ["VIDA EV info", "Harley-Davidson query", "Service / Complaint transfer", "Pin code 110001 dealers", "2-Wheeler Exchange offer", "No test ride, confirm visit"]
+          : ["Check ticket status", "Connect to supervisor", "Confirm review appointment", "Billing & refund update"];
+        cxPromptsEl.innerHTML =
+          '<span class="cx-lbl" style="flex-shrink:0;">Quick:</span>' +
+          chips.map((c) => '<button type="button" class="cx-prompt-chip" data-prompt="' + escHtml(c) + '">💬 ' + escHtml(c) + "</button>").join("");
+        cxPromptsEl.querySelectorAll(".cx-prompt-chip").forEach((btn) => {
+          btn.onclick = () => sendCxCustomerMessage(btn.getAttribute("data-prompt") || "");
+        });
+      }
+
+      function renderCxMessages() {
+        const sc = getActiveCxScenario();
+        const all = sc.messages || [];
+        document.getElementById("cx-caller-name").textContent = (sc.caller && sc.caller.name) || "Caller";
+        document.getElementById("cx-caller-phone").textContent = (sc.caller && sc.caller.phone) || "";
+        document.getElementById("cx-caller-tier").textContent = (sc.caller && sc.caller.tier) || "AI Agent";
+        document.getElementById("cx-full-count").textContent = String(all.length);
+        const visibleCount = cxViewMode === "full" ? all.length : Math.min(all.length, Math.max(1, cxRevealedCount));
+        document.getElementById("cx-live-count").textContent = String(Math.min(all.length, cxRevealedCount));
+        document.getElementById("cx-tab-live").classList.toggle("active", cxViewMode === "live");
+        document.getElementById("cx-tab-full").classList.toggle("active", cxViewMode === "full");
+        document.getElementById("cx-status-pill").textContent =
+          (cxSyncEnabled ? "🟢 Flow Synced • " : "⏸ Sync Paused • ") + sc.name;
+
+        if (cxInputEl && sc.caller && sc.caller.name) {
+          cxInputEl.placeholder = "Type or speak as " + sc.caller.name + "...";
+        }
+
+        const list = cxViewMode === "full" ? all : all.slice(0, visibleCount);
+        cxMessagesEl.innerHTML = list
+          .map((m) => {
+            const match = findMatchingCxNode(m);
+            const activeCls = m.id === cxActiveMsgId ? " active-speaking" : "";
+            const senderLabel =
+              m.sender === "bot" ? "🤖 AI Advisor" : m.sender === "customer" ? "👤 " + ((sc.caller && sc.caller.name) || "Caller") : "⚡ System Event";
+            const latHtml = m.latencyMs ? '<span class="cx-lat">' + escHtml(m.latencyMs) + "ms</span>" : "";
+            const speakBtn = m.sender !== "system" ? '<button type="button" class="cx-speak-one" data-speak-id="' + escHtml(m.id) + '" title="Listen to this message">🔊</button>' : "";
+            const subHtml = m.subtext ? '<div class="cx-subtext">' + escHtml(m.subtext) + "</div>" : "";
+            const chipHtml = match
+              ? '<button type="button" class="cx-node-chip" data-node-id="' + escHtml(match.id) + '">📍 ' + escHtml(match.label) + "</button>"
+              : "";
+            return (
+              '<div class="cx-msg-wrap ' + escHtml(m.sender) + '">' +
+                '<div class="cx-bubble ' + escHtml(m.sender) + activeCls + '">' +
+                  '<div class="cx-msg-top">' +
+                    '<span class="cx-msg-sender ' + escHtml(m.sender) + '">' + escHtml(senderLabel) + "</span>" +
+                    '<span class="cx-msg-tools">' + latHtml + speakBtn + '<span style="color:#64748b;font-weight:600;">' + escHtml(m.timeOffset || "") + "</span></span>" +
+                  "</div>" +
+                  "<div>" + escHtml(m.text) + "</div>" +
+                  subHtml +
+                "</div>" +
+                chipHtml +
+              "</div>"
+            );
+          })
+          .join("");
+
+        cxMessagesEl.querySelectorAll(".cx-node-chip").forEach((chip) => {
+          chip.onclick = () => highlightCxFlowNode(chip.getAttribute("data-node-id"));
+        });
+        cxMessagesEl.querySelectorAll(".cx-speak-one").forEach((btn) => {
+          btn.onclick = () => {
+            const mid = btn.getAttribute("data-speak-id");
+            const msg = list.find((item) => item.id === mid);
+            if (!msg) return;
+            cxDemoToken += 1;
+            const tok = cxDemoToken;
+            cxActiveMsgId = msg.id;
+            if (cxSyncEnabled) {
+              const match = findMatchingCxNode(msg);
+              if (match) highlightCxFlowNode(match.id);
+            }
+            renderCxMessages();
+            speakCxChunked(msg.text, 1.04, msg.sender === "customer" ? 0.94 : 1.05, tok, () => {
+              if (tok === cxDemoToken) {
+                cxActiveMsgId = null;
+                renderCxMessages();
+              }
+            });
+          };
+        });
+        cxMessagesEl.scrollTop = cxMessagesEl.scrollHeight;
+      }
+
+      async function playCxDemo() {
+        if (cxPlaying) {
+          stopCxDemo();
+          return;
+        }
+        const sc = getActiveCxScenario();
+        const msgs = sc.messages || [];
+        if (msgs.length === 0) return;
+
+        cxDemoToken += 1;
+        const tok = cxDemoToken;
+        cxPlaying = true;
+        cxViewMode = "live";
+        cxRevealedCount = 1;
+        cxSeconds = 0;
+        if (cxTimerEl) cxTimerEl.textContent = "00:00";
+        startCxTimer();
+        if (cxPlayBtn) {
+          cxPlayBtn.textContent = "■ Stop Audio";
+          cxPlayBtn.classList.add("playing");
+        }
+
+        for (let i = 0; i < msgs.length; i++) {
+          if (tok !== cxDemoToken) return;
+          const m = msgs[i];
+          cxRevealedCount = Math.max(cxRevealedCount, i + 1);
+          cxActiveMsgId = m.id;
+          if (cxSyncEnabled) {
+            const match = findMatchingCxNode(m);
+            if (match) highlightCxFlowNode(match.id);
+          }
+          renderCxMessages();
+
+          if (m.sender === "system") {
+            if (typeof playConnectChime === "function" && sfxEnabled) {
+              try { playConnectChime(); } catch (e) {}
+            }
+            await waitMsOrSpeech(1100, tok);
+          } else {
+            await new Promise((resolve) => {
+              let resolved = false;
+              const finish = () => {
+                if (!resolved) { resolved = true; resolve(); }
+              };
+              speakCxChunked(m.text, 1.05, m.sender === "customer" ? 0.92 : 1.06, tok, finish);
+              setTimeout(() => {
+                if (tok !== cxDemoToken) { finish(); return; }
+                const still = window.speechSynthesis && window.speechSynthesis.speaking;
+                if (!still) finish();
+              }, 35000);
+            });
+            await waitMsOrSpeech(450, tok);
+          }
+        }
+        if (tok === cxDemoToken) stopCxDemo();
+      }
+
+      function sendCxCustomerMessage(rawText) {
+        const text = String(rawText || "").trim();
+        if (!text) return;
+        const sc = getActiveCxScenario();
+        const lower = text.toLowerCase();
+        const isHmc = String(sc.id || "").indexOf("hmc-") === 0;
+        let intent = "GENERAL_CONVERSATION";
+        let reply = 'Thank you for your inquiry: "' + text + '". I have logged your request.';
+        let sysNode = undefined;
+        let botNode = undefined;
+
+        if (isHmc || /vida|harley|destini|xoom|hero|premia|pincode|pin code|test ride|exchange/i.test(lower)) {
+          if (/vida/i.test(lower) && /not interest|no |only vida|skip/i.test(lower)) {
+            intent = "HMC_VIDA_SUPPORT_HANDOFF"; sysNode = "hmc_intent"; botNode = "hmc_vida";
+            reply = "For detailed information regarding VIDA, please contact VIDA Customer Support at 1 800 266 8432. Is there anything else I can assist you with?";
+          } else if (/vida/i.test(lower)) {
+            intent = "HMC_VIDA_CROSS_SELL"; sysNode = "hmc_intent"; botNode = "hmc_vida";
+            reply = "I'd be happy to help you with the VIDA electric scooter! Before that may I know are you also interested in exploring other scooter like Destini, or Xoom?";
+          } else if (/harley/i.test(lower)) {
+            intent = "HMC_HARLEY_SUPPORT_ROUTING"; sysNode = "hmc_intent"; botNode = "hmc_harley";
+            reply = "Wonderful choice! For detailed information regarding Harley please contact Harley Customer Support at 1 800 103 8903. Is there anything else I can assist you with?";
+          } else if (/off[\\s-]*hour|after 6|closed|timing|business hour/i.test(lower)) {
+            intent = "HMC_OFF_HOURS_NOTICE"; sysNode = "hmc_hours"; botNode = "hmc_offhour";
+            reply = "Our business hours are from 9:00 AM to 6:00 PM, Monday to Sunday. Kindly contact us during business hours. Thank you.";
+          } else if (/service|part|complaint|technical|support|query|supervisor|human|agent|transfer/i.test(lower)) {
+            intent = "HMC_HUMAN_AGENT_TRANSFER"; sysNode = "hmc_intent"; botNode = "hmc_transfer";
+            reply = "Ji dhanyavaad. Me apki isme poori help krungi, Batana chahungi ki yh call training ke liye record ki jayegi. Please hold, I am transferring your call to an expert who will help resolve your concern.";
+          } else if (/pin[\\s-]*code|\\b\\d{6}\\b|dealer|premia/i.test(lower)) {
+            const pm = text.match(/\\b\\d{6}\\b/);
+            const pin = pm ? pm[0] : "110001";
+            intent = "HMC_PINCODE_DEALER_API"; sysNode = "hmc_pin"; botNode = "hmc_pin";
+            reply = "Thank you! Via Pin Code API (" + pin + "), the 4 nearest Hero Premia dealers are: 1) Apex Hero Premia, 2) Capital Moto Premia, 3) Metro Hero Premia, 4) Triumph Hero Premia. When do you want to visit the dealer?";
+          } else if (/exchange|old bike|glamour|splendor/i.test(lower)) {
+            intent = "HMC_EXCHANGE_API_FLOW"; sysNode = "hmc_offers"; botNode = "hmc_offers";
+            reply = "Please visit the dealership for the best exchange value as we are currently not able to ascertain any estimated exchange value for your particular Model.";
+          } else if (/no test ride|denied|without test/i.test(lower)) {
+            intent = "HMC_CLOSING_NO_TEST_RIDE"; sysNode = "hmc_closing"; botNode = "hmc_closing";
+            reply = "Thank you for giving your time to Hero MotoCorp have a great day.";
+          } else if (/confirm|visit|test ride|saturday|sunday|tomorrow|book/i.test(lower)) {
+            intent = "HMC_DEALER_VISIT_TEST_RIDE"; sysNode = "hmc_visit"; botNode = "hmc_closing";
+            reply = "Thank you, you will receive a confirmation message with your visit schedule shortly. You are scheduled to visit our dealer on Saturday — do carry your driving license to enjoy the test ride. We look forward to welcoming you to Hero MotoCorp family.";
+          } else {
+            intent = "HMC_SALES_FAQ_LOOKUP"; sysNode = "hmc_faq"; botNode = "hmc_faq";
+            reply = "Shall I walk you through Hero vehicle features from our FAQ, or would you prefer to complete your purchase now?";
+          }
+        } else if (/supervisor|human|agent|manager/i.test(lower)) {
+          intent = "HUMAN_ESCALATION_REQUEST";
+          reply = "I completely understand. I am transferring your call to a senior specialist right now with your full session context.";
+        } else if (/ticket|status|bug|issue/i.test(lower)) {
+          intent = "CRM_STATUS_LOOKUP";
+          reply = "I have retrieved your ticket details from our datastore. Your request is actively progressing with an update shortly.";
+        }
+
+        const nowOff = formatCxTime(cxSeconds);
+        const uid = Date.now();
+        sc.messages.push(
+          { id: "cust_" + uid, sender: "customer", text: text, timeOffset: nowOff, latencyMs: 92, targetNodeId: isHmc ? "hmc_intent" : undefined, triggerNodeKeywords: ["customer intent", "live transcription"] },
+          { id: "sys_" + uid, sender: "system", text: "Intent detected: " + intent, subtext: "FlowBuilder interactive Call CX response", timeOffset: nowOff, latencyMs: 35, targetNodeId: sysNode, triggerNodeKeywords: [intent.toLowerCase(), "llm"] },
+          { id: "bot_" + uid, sender: "bot", text: reply, timeOffset: nowOff, targetNodeId: botNode, triggerNodeKeywords: [intent.toLowerCase(), "tts", "generated speech"] }
+        );
+        cxRevealedCount = sc.messages.length;
+        cxActiveMsgId = "bot_" + uid;
+        if (cxInputEl) cxInputEl.value = "";
+        if (cxSyncEnabled) {
+          const match = findMatchingCxNode(sc.messages[sc.messages.length - 1]);
+          if (match) highlightCxFlowNode(match.id);
+        }
+        renderCxMessages();
+        cxDemoToken += 1;
+        speakCxChunked(reply, 1.04, 1.05, cxDemoToken);
+      }
+
+      function syncCxWithTourStep(step) {
+        if (!cxSyncEnabled || !step) return;
+        const sc = getActiveCxScenario();
+        const msgs = sc.messages || [];
+        for (let i = 0; i < msgs.length; i++) {
+          const m = msgs[i];
+          if (m.targetNodeId === step.nodeId) {
+            cxRevealedCount = Math.max(cxRevealedCount, i + 1);
+            cxActiveMsgId = m.id;
+            renderCxMessages();
+            return;
+          }
+          const match = findMatchingCxNode(m);
+          if (match && match.id === step.nodeId) {
+            cxRevealedCount = Math.max(cxRevealedCount, i + 1);
+            cxActiveMsgId = m.id;
+            renderCxMessages();
+            return;
+          }
+        }
+      }
+
+      function toggleCallCxPanel(forceOpen) {
+        const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !cxPanel.classList.contains("open");
+        cxPanel.classList.toggle("open", shouldOpen);
+        cxBtn.classList.toggle("cx-open", shouldOpen);
+        if (shouldOpen) {
+          renderCxScenarioOptions();
+          renderCxPrompts();
+          renderCxMessages();
+        } else {
+          stopCxDemo();
+        }
+      }
+
+      if (cxBtn && cxPanel) {
+        renderCxScenarioOptions();
+        renderCxPrompts();
+        renderCxMessages();
+
+        cxBtn.onclick = () => toggleCallCxPanel();
+        document.getElementById("cx-close-btn").onclick = () => toggleCallCxPanel(false);
+        document.getElementById("cx-min-btn").onclick = () => {
+          cxMinimized = !cxMinimized;
+          cxBody.style.display = cxMinimized ? "none" : "flex";
+        };
+        document.getElementById("cx-sync-btn").onclick = (e) => {
+          cxSyncEnabled = !cxSyncEnabled;
+          e.currentTarget.classList.toggle("active", cxSyncEnabled);
+          renderCxMessages();
+        };
+        document.getElementById("cx-qos-btn").onclick = (e) => {
+          cxQosOpen = !cxQosOpen;
+          e.currentTarget.classList.toggle("active", cxQosOpen);
+          cxQosBar.classList.toggle("open", cxQosOpen);
+        };
+        cxScenarioSelect.onchange = () => {
+          stopCxDemo();
+          cxScenarioId = cxScenarioSelect.value;
+          cxRevealedCount = 1;
+          renderCxPrompts();
+          renderCxMessages();
+        };
+        document.getElementById("cx-tab-live").onclick = () => { cxViewMode = "live"; renderCxMessages(); };
+        document.getElementById("cx-tab-full").onclick = () => { cxViewMode = "full"; renderCxMessages(); };
+        cxPlayBtn.onclick = playCxDemo;
+        document.getElementById("cx-send-btn").onclick = () => sendCxCustomerMessage(cxInputEl.value);
+        cxInputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && cxInputEl.value.trim()) sendCxCustomerMessage(cxInputEl.value);
+        });
+        document.getElementById("cx-reset-btn").onclick = () => {
+          stopCxDemo();
+          cxRevealedCount = 1;
+          cxSeconds = 0;
+          if (cxTimerEl) cxTimerEl.textContent = "00:00";
+          renderCxMessages();
+        };
+        document.getElementById("cx-copy-btn").onclick = () => {
+          const sc = getActiveCxScenario();
+          const txt = (sc.messages || []).map((m) => "[" + (m.timeOffset || "") + "] " + m.sender.toUpperCase() + ": " + m.text).join("\\n");
+          if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+        };
+        document.getElementById("cx-export-btn").onclick = () => {
+          const sc = getActiveCxScenario();
+          const txt = "SCENARIO: " + sc.name + "\\n\\n" + (sc.messages || []).map((m) => "[" + (m.timeOffset || "") + "] " + m.sender.toUpperCase() + ": " + m.text).join("\\n\\n");
+          const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "call-cx-" + (sc.id || "transcript") + ".txt";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
       }
 
       function stopAllAudio() {

@@ -7,7 +7,7 @@ describe("transcriptStore", () => {
       isOpen: false,
       isMinimized: false,
       viewMode: "live",
-      selectedScenarioId: "inbound-support",
+      selectedScenarioId: "hmc-inbound-sales",
       customScenarios: {},
       revealedMessageIds: [],
       activeMessage: null,
@@ -16,12 +16,12 @@ describe("transcriptStore", () => {
 
   it("initializes with default scenario", () => {
     const scenario = useTranscriptStore.getState().getActiveScenario();
-    expect(scenario.id).toBe("inbound-support");
-    expect(scenario.caller.name).toBe("Rajesh Sharma");
+    expect(scenario.id).toBe("hmc-inbound-sales");
+    expect(scenario.caller.phone).toBe("+91 72900 80900");
   });
 
   it("switches scenario and resets revealed messages", () => {
-    useTranscriptStore.getState().processNodeStep("Call Initiated", "Asterisk Dialer");
+    useTranscriptStore.getState().processNodeStep("SIP INVITE", "Hero MotoCorp Trunk");
     expect(useTranscriptStore.getState().revealedMessageIds.length).toBeGreaterThan(0);
 
     useTranscriptStore.getState().setScenario("human-escalation");
@@ -31,11 +31,11 @@ describe("transcriptStore", () => {
   });
 
   it("reveals messages corresponding to matching node titles", () => {
-    useTranscriptStore.getState().processNodeStep("Call Initiated", "Asterisk server");
+    useTranscriptStore.getState().processNodeStep("SIP INVITE", "Media Session");
     const revealed = useTranscriptStore.getState().getRevealedMessages();
 
     expect(revealed.length).toBeGreaterThan(0);
-    expect(revealed.some((m) => m.text.includes("SIP Session") || m.text.includes("LiveKit"))).toBe(true);
+    expect(revealed.some((m) => m.text.includes("SIP Trunk") || m.text.includes("LiveKit"))).toBe(true);
   });
 
   it("handles resetTranscript cleanly", () => {
@@ -96,7 +96,8 @@ describe("transcriptStore", () => {
 
     // Reset to default
     useTranscriptStore.getState().resetScenarioToDefault();
-    expect(useTranscriptStore.getState().getActiveScenario().caller.name).toBe("Rajesh Sharma");
+    expect(useTranscriptStore.getState().getActiveScenario().caller.name).toBe("Rohan Sharma");
+    expect(useTranscriptStore.getState().getActiveScenario().caller.phone).toBe("+91 72900 80900");
   });
 
   it("supports Hero MotoCorp (HMC Inbound) scenario and interactive client intents", () => {

@@ -406,6 +406,24 @@ export const useTranscriptStore = create<TranscriptState>()(
     }),
     {
       name: "worxpertise-transcript-preferences",
+      version: 2,
+      migrate: (persistedState: any, version: number) => {
+        if (version < 2 && persistedState) {
+          const customs = { ...(persistedState.customScenarios || {}) };
+          delete customs["inbound-support"];
+          const selected =
+            !persistedState.selectedScenarioId ||
+            persistedState.selectedScenarioId === "inbound-support"
+              ? "hmc-inbound-sales"
+              : persistedState.selectedScenarioId;
+          return {
+            ...persistedState,
+            selectedScenarioId: selected,
+            customScenarios: customs,
+          };
+        }
+        return persistedState;
+      },
       partialize: (s) => ({
         isOpen: s.isOpen,
         isMinimized: s.isMinimized,

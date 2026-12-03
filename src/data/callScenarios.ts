@@ -38,9 +38,9 @@ export const CALL_SCENARIOS: CallScenario[] = [
       "Hero MotoCorp AI Advisor (Priya) handles Sales FAQ, Retail Finance, Pin Code Premia Dealership lookup, Offers API, 2-Wheeler Exchange & Test Ride booking.",
     caller: {
       name: "Rohan Sharma",
-      phone: "+91 98110 24680",
+      phone: "+91 72900 80900",
       verified: true,
-      tier: "HMC Prospect • Premia",
+      tier: "Advisor: Priya • Sales",
     },
     messages: [
       {
@@ -216,9 +216,9 @@ export const CALL_SCENARIOS: CallScenario[] = [
       "Routes non-Sales HMC inquiries (Service, Parts, Complaints, Technical Support, Retail Finance, General Query) to live human specialists with call recording disclosure.",
     caller: {
       name: "Ankit Verma",
-      phone: "+91 97170 88412",
+      phone: "+91 72900 80900",
       verified: true,
-      tier: "HMC Existing Owner",
+      tier: "Advisor: Priya • Service",
     },
     messages: [
       {
@@ -275,7 +275,7 @@ export const CALL_SCENARIOS: CallScenario[] = [
       {
         id: "hmc_t8",
         sender: "agent",
-        text: "Hello Ankit, I am Rajesh from Hero MotoCorp Service Support. Priya has shared your vehicle & complaint summary—let's resolve this right away.",
+        text: "Hello Ankit, I am Vikram from Hero MotoCorp Service Support. Priya has shared your vehicle & complaint summary—let's resolve this right away.",
         timeOffset: "00:15",
         triggerNodeKeywords: ["human agent", "live conversation"],
       },
@@ -297,9 +297,9 @@ export const CALL_SCENARIOS: CallScenario[] = [
       "Demonstrates VIDA electric scooter cross-sell to Destini/Xoom with 1800-266-8432 fallback, Harley-Davidson routing (1800-103-8903), and API/without-test-ride closings.",
     caller: {
       name: "Neha Kapoor",
-      phone: "+91 98991 33405",
+      phone: "+91 72900 80900",
       verified: true,
-      tier: "EV & Premium Inquiry",
+      tier: "Advisor: Priya • EV",
     },
     messages: [
       {
@@ -357,97 +357,6 @@ export const CALL_SCENARIOS: CallScenario[] = [
         text: "Call ended cleanly (Without Test Ride flow). Telemetry & lead tags stored in PostgreSQL.",
         timeOffset: "00:25",
         triggerNodeKeywords: ["call data storage", "structured analysis"],
-      },
-    ],
-  },
-  {
-    id: "inbound-support",
-    name: "Enterprise Inbound AI Voice Assistant",
-    shortLabel: "Inbound Support",
-    icon: "🎧",
-    description: "General enterprise voice inquiry resolved autonomously by Worxpertise AI Voice Agent with real-time CRM API lookup.",
-    caller: {
-      name: "Rajesh Sharma",
-      phone: "+91 98201 43210",
-      verified: true,
-      tier: "Platinum Client",
-    },
-    messages: [
-      {
-        id: "m1",
-        sender: "system",
-        text: "SIP Session established via Asterisk Dialer. LiveKit media bridge ready.",
-        timeOffset: "00:01",
-        triggerNodeKeywords: ["call initiated", "dialer", "asterisk", "livekit", "sip invite", "media conversion"],
-      },
-      {
-        id: "m2",
-        sender: "bot",
-        text: "Welcome to Worxpertise AI Voice Support. How can I help you today, Rajesh?",
-        timeOffset: "00:02",
-        triggerNodeKeywords: ["ai agent", "campaign configuration", "session ready", "customer context"],
-      },
-      {
-        id: "m3",
-        sender: "customer",
-        text: "Hi, I am calling to check the status of my enterprise onboarding ticket #8841.",
-        timeOffset: "00:04",
-        triggerNodeKeywords: ["voice activity detection", "audio streaming", "live transcription"],
-        latencyMs: 110,
-      },
-      {
-        id: "m4",
-        sender: "system",
-        text: "LLM parsed intent: TICKET_STATUS_LOOKUP (Ticket: #8841). Querying CRM PostgreSQL datastore.",
-        subtext: "SELECT status, eta, owner FROM service_tickets WHERE ticket_id='8841'",
-        timeOffset: "00:06",
-        triggerNodeKeywords: ["llm request", "ai response generation", "database", "postgresql", "tool required"],
-        latencyMs: 38,
-      },
-      {
-        id: "m5",
-        sender: "bot",
-        text: "Your onboarding ticket #8841 is in progress with our technical team and is scheduled for completion today by 5:00 PM. Would you like me to send a status report to your email?",
-        timeOffset: "00:08",
-        triggerNodeKeywords: ["generated speech", "text-to-speech request", "pronunciation processing", "voice delivery", "live voice conversation"],
-        latencyMs: 135,
-      },
-      {
-        id: "m6",
-        sender: "customer",
-        text: "Yes please, that would be very helpful. Send it to my registered work email.",
-        timeOffset: "00:11",
-        triggerNodeKeywords: ["voice activity detection", "audio streaming", "tool required"],
-      },
-      {
-        id: "m7",
-        sender: "system",
-        text: "Client API Webhook triggered: Email Summary Dispatched (Status: 200 OK).",
-        subtext: "POST https://api.worxpertise.internal/v1/notifications/email",
-        timeOffset: "00:13",
-        triggerNodeKeywords: ["client api invocation", "tool invocation log", "api response", "asynchronous processing", "security & integration"],
-        latencyMs: 82,
-      },
-      {
-        id: "m8",
-        sender: "bot",
-        text: "The detailed summary has been sent to your email. Is there anything else I can assist you with today?",
-        timeOffset: "00:15",
-        triggerNodeKeywords: ["return conversational audio", "live voice conversation", "post-call analytics"],
-      },
-      {
-        id: "m9",
-        sender: "customer",
-        text: "No, that was very quick and smooth. Thank you!",
-        timeOffset: "00:17",
-        triggerNodeKeywords: ["structured analysis", "post-call webhook", "live conversation", "post-call"],
-      },
-      {
-        id: "m10",
-        sender: "system",
-        text: "Call ended gracefully. Audio recording & transcript archived to PostgreSQL. CSAT: 5/5.",
-        timeOffset: "00:19",
-        triggerNodeKeywords: ["call data storage", "structured analysis", "post-call webhook"],
       },
     ],
   },

@@ -689,23 +689,6 @@ export function Toolbar({
           <div className={`border-l pl-1 sm:pl-1.5 flex items-center ${isDark ? "border-[#232c3d]" : "border-slate-200"}`}>
             <AudioControls compact dropdownDirection="down" />
           </div>
-
-          {/* Customer Journey Live Call CX Simulator Toggle */}
-          <button
-            type="button"
-            onClick={toggleTranscript}
-            className={`rounded-lg px-2 py-1 text-xs font-semibold border transition flex items-center gap-1.5 shrink-0 ${
-              isTranscriptOpen
-                ? "bg-[#c00000] border-[#ff4040] text-white shadow-xs"
-                : isDark
-                ? "border-[#232c3d] bg-[#151b27] text-slate-300 hover:border-slate-500"
-                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 shadow-xs"
-            }`}
-            title="Customer Call Experience (CX) — Live Caller & AI Bot Dialogue Simulator"
-          >
-            <span>🎧</span>
-            <span className="hidden xl:inline">Call CX</span>
-          </button>
         </div>
 
         {/* Standalone Import JSON Button */}
@@ -757,6 +740,23 @@ export function Toolbar({
       <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto pl-1.5 border-l ${
         isDark ? "border-[#232c3d]" : "border-slate-200"
       }`}>
+        {/* Customer Journey Live Call CX Simulator Toggle (Always Visible) */}
+        <button
+          type="button"
+          onClick={toggleTranscript}
+          className={`rounded-lg px-2 py-1 text-xs font-bold border transition flex items-center gap-1 shrink-0 cursor-pointer ${
+            isTranscriptOpen
+              ? "bg-[#c00000] border-[#ff4040] text-white shadow-xs"
+              : isDark
+              ? "border-[#232c3d] bg-[#151b27] text-slate-200 hover:border-slate-500 hover:text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:border-[#c00000] hover:text-[#c00000] shadow-xs"
+          }`}
+          title="Customer Call Experience (CX) — Live Caller & AI Bot Dialogue Simulator"
+        >
+          <span>🎧</span>
+          <span className="hidden md:inline">Call CX</span>
+        </button>
+
         {/* Unified 📸 Export Button & Quick Dropdown */}
         <div className="relative inline-flex items-center rounded-lg border shadow-xs shrink-0" ref={exportRef}>
           {/* Main Action: Click to Open Full Export Studio Modal directly */}

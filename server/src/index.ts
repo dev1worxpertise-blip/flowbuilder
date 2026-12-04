@@ -6,6 +6,7 @@ import { authRouter } from "./routes/auth.js";
 import { diagramsRouter } from "./routes/diagrams.js";
 import { adminRouter } from "./routes/admin.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { aiRouter } from "./routes/ai.js";
 
 dotenv.config();
 
@@ -26,6 +27,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/diagrams", diagramsRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/webhooks", webhooksRouter);
+app.use("/api/ai", aiRouter);
 
 // Global Error Handler
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

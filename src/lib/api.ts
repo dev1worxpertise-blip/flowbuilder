@@ -277,3 +277,20 @@ export const adminApi = {
     });
   },
 };
+
+// AI & Vision Sketch-to-Flow API
+export const aiApi = {
+  async getStatus(): Promise<{ providers: { gemini: boolean; openai: boolean } }> {
+    return request<{ providers: { gemini: boolean; openai: boolean } }>("/api/ai/status");
+  },
+
+  async sketchToFlow(
+    imageDataUrl: string,
+    contextHint?: string
+  ): Promise<{ spec: any; provider: string }> {
+    return request<{ spec: any; provider: string }>("/api/ai/sketch-to-flow", {
+      method: "POST",
+      body: JSON.stringify({ imageDataUrl, contextHint }),
+    });
+  },
+};

@@ -136,6 +136,7 @@ export function ShareModal({
             </div>
             <ul className="text-[11px] text-gray-400 space-y-1 list-disc list-inside">
               <li>Pan, zoom, and inspect full flowchart details</li>
+              <li>Run <strong>🎧 Customer Call CX Demo</strong> with live node sync &amp; voice</li>
               <li>Run the interactive <strong>Step-by-Step Flow Simulation</strong></li>
               <li>View in full-screen presentation mode</li>
               <li>Diagram is protected in <strong>read-only mode</strong> (cannot be edited)</li>
@@ -144,7 +145,16 @@ export function ShareModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-gray-800 px-6 py-3 bg-gray-950/30">
+        <div className="flex items-center justify-between gap-2 border-t border-gray-800 px-6 py-3 bg-gray-950/30">
+          <a
+            href={shareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border border-sky-700/60 bg-sky-950/40 px-3.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-900/60 transition flex items-center gap-1"
+          >
+            <span>Open Live Demo</span>
+            <span>↗</span>
+          </a>
           <button
             onClick={onClose}
             className="rounded-lg border border-gray-700 bg-gray-800 px-4 py-1.5 text-xs font-medium text-gray-200 hover:bg-gray-700 transition"

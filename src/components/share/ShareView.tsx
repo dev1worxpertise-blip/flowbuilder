@@ -1,18 +1,106 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
   Background,
   Controls,
+  useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { Diagram } from "../../types";
 import { diagramsApi } from "../../lib/api";
+import { getDiagram } from "../../db/library";
+import { getAbsoluteNodeCenter } from "../../lib/exportDiagram";
 import { nodeTypes } from "../nodes";
 import { edgeTypes } from "../edges";
 import { SimulationDock } from "../simulation/SimulationDock";
+import { LiveCallTranscript } from "../simulation/LiveCallTranscript";
 import { useSimulationStore } from "../../store/simulationStore";
 import { useEditorStore } from "../../store/editorStore";
+import { useTranscriptStore } from "../../store/transcriptStore";
+
+function ShareFlowCanvas({ diagram }: { diagram: Diagram }) {
+  const { setCenter, getZoom } = useReactFlow();
+  const highlightedNodeId = useEditorStore((s) => s.highlightedNodeId);
+  const highlightSource = useEditorStore((s) => s.highlightSource);
+  const simActiveNodeId = useSimulationStore((s) =>
+    s.isActive ? s.currentNodeId : null
+  );
+
+  useEffect(() => {
+    if (highlightSource !== "call-cx" || !highlightedNodeId) return;
+    const center = getAbsoluteNodeCenter(highlightedNodeId, diagram.nodes);
+    if (!center) return;
+    const { isOpen, isMinimized } = useTranscriptStore.getState();
+    const currentZoom = typeof getZoom === "function" ? getZoom() : 0.85;
+    const targetZoom = Math.min(1.0, Math.max(0.68, currentZoom));
+    const xOffset = isOpen && !isMinimized ? 110 : 0;
+    setCenter?.(center.x + xOffset, center.y, {
+      zoom: targetZoom,
+      duration: 450,
+    });
+  }, [highlightedNodeId, highlightSource, diagram.nodes, setCenter, getZoom]);
+
+  const activeCallNodeSet = useMemo(() => {
+    const s = new Set<string>();
+    if (highlightedNodeId) s.add(highlightedNodeId);
+    if (simActiveNodeId) s.add(simActiveNodeId);
+    return s;
+  }, [highlightedNodeId, simActiveNodeId]);
+
+  const nodesWithFocus = useMemo(
+    () =>
+      diagram.nodes.map((n) =>
+        highlightedNodeId === n.id ? { ...n, zIndex: 100 } : n
+      ),
+    [diagram.nodes, highlightedNodeId]
+  );
+
+  const edgesWithFocus = useMemo(
+    () =>
+      diagram.edges.map((e) => {
+        const isFlowConnected =
+          activeCallNodeSet.size > 0 &&
+          (activeCallNodeSet.has(e.source) || activeCallNodeSet.has(e.target));
+        if (!isFlowConnected) return e;
+        return {
+          ...e,
+          zIndex: 90,
+          data: {
+            ...e.data,
+            color: "#06b6d4",
+            animation: "dots" as const,
+            speed: Math.max(e.data?.speed || 3, 6),
+          },
+        };
+      }),
+    [diagram.edges, activeCallNodeSet]
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodesWithFocus as any}
+      edges={edgesWithFocus as any}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      elementsSelectable={true}
+      colorMode="dark"
+      fitView
+      proOptions={{ hideAttribution: true }}
+      style={{ backgroundColor: diagram.canvasColor || "#0a0d15" }}
+    >
+      <Background
+        color={diagram.canvasColor ? "rgba(100, 116, 139, 0.3)" : "#1f2937"}
+        bgColor={diagram.canvasColor || "#0a0d15"}
+        gap={20}
+      />
+      <Controls />
+      <SimulationDock />
+    </ReactFlow>
+  );
+}
 
 export function ShareView({
   diagramId,
@@ -30,15 +118,28 @@ export function ShareView({
   const startSimulation = useSimulationStore((s) => s.startSimulation);
   const isSimulating = useSimulationStore((s) => s.isActive);
   const stopSimulation = useSimulationStore((s) => s.stopSimulation);
+  const isTranscriptOpen = useTranscriptStore((s) => s.isOpen);
+  const toggleTranscriptOpen = useTranscriptStore((s) => s.toggleOpen);
+  const syncFromDiagram = useTranscriptStore((s) => s.syncFromDiagram);
 
   useEffect(() => {
     async function fetchDiagram() {
       setLoading(true);
       setError(null);
       try {
-        const d = await diagramsApi.getShared(diagramId);
+        let d: (Diagram & { user?: { name: string; email: string } }) | undefined;
+        try {
+          d = await diagramsApi.getShared(diagramId);
+        } catch {
+          d = await getDiagram(diagramId);
+        }
+        if (!d) {
+          setError("This diagram could not be found or the share link has expired.");
+          return;
+        }
         setDiagram(d);
         loadDiagram(d);
+        syncFromDiagram(d.id, d.name, d.callConfig);
       } catch (err: any) {
         console.error("Failed to load shared diagram:", err);
         setError("This diagram could not be found or the share link has expired.");
@@ -47,7 +148,7 @@ export function ShareView({
       }
     }
     void fetchDiagram();
-  }, [diagramId, loadDiagram]);
+  }, [diagramId, loadDiagram, syncFromDiagram]);
 
   const handleCopyLink = async () => {
     try {
@@ -129,6 +230,20 @@ export function ShareView({
 
         {/* Action Controls */}
         <div className="flex items-center gap-2">
+          {/* Call CX Demo Button */}
+          <button
+            onClick={toggleTranscriptOpen}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold shadow transition flex items-center gap-1.5 cursor-pointer ${
+              isTranscriptOpen
+                ? "bg-[#c00000] text-white border border-red-400 shadow-red-900/40"
+                : "border border-[#c00000]/60 bg-[#c00000]/15 text-red-200 hover:bg-[#c00000]/30"
+            }`}
+            title="Open Customer Call Experience (Call CX) Demo"
+          >
+            <span>🎧</span>
+            <span>Call CX</span>
+          </button>
+
           {/* Simulate Flow Button */}
           <button
             onClick={() => {
@@ -180,31 +295,12 @@ export function ShareView({
         </div>
       </header>
 
-      {/* Interactive Read-Only Canvas */}
+      {/* Interactive Read-Only Canvas + Live Call CX */}
       <div className="flex-1 relative">
         <ReactFlowProvider>
-          <ReactFlow
-            nodes={diagram.nodes as any}
-            edges={diagram.edges as any}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={true}
-            colorMode="dark"
-            fitView
-            proOptions={{ hideAttribution: true }}
-            style={{ backgroundColor: diagram.canvasColor || "#0a0d15" }}
-          >
-            <Background
-              color={diagram.canvasColor ? "rgba(100, 116, 139, 0.3)" : "#1f2937"}
-              bgColor={diagram.canvasColor || "#0a0d15"}
-              gap={20}
-            />
-            <Controls />
-            <SimulationDock />
-          </ReactFlow>
+          <ShareFlowCanvas diagram={diagram} />
         </ReactFlowProvider>
+        <LiveCallTranscript />
       </div>
     </div>
   );

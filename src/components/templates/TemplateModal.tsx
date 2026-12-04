@@ -1,7 +1,17 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { TEMPLATE_CATALOG } from "../../templates/templates";
+import { useEditorStore } from "../../store/editorStore";
+import {
+  listCustomTemplates,
+  saveCustomTemplate,
+  deleteCustomTemplate,
+  instantiateCustomTemplate,
+  type CustomClientTemplate,
+} from "../../db/customTemplates";
 import type { Diagram } from "../../types";
+
+const CLIENT_TEMPLATE_ICONS = ["⭐", "📞", "🏍️", "🤖", "🏦", "🏥", "🛒", "⚡"];
 
 export function TemplateModal({
   isOpen,
@@ -14,14 +24,51 @@ export function TemplateModal({
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [customTemplates, setCustomTemplates] = useState<CustomClientTemplate[]>([]);
+  const [showSaveForm, setShowSaveForm] = useState(false);
+  const [tplName, setTplName] = useState("");
+  const [tplDesc, setTplDesc] = useState("");
+  const [tplIcon, setTplIcon] = useState("⭐");
+
+  const activeDiagram = useEditorStore((s) => s.diagram);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCustomTemplates(listCustomTemplates());
+      if (activeDiagram) {
+        setTplName(activeDiagram.name || "Client Flow Template");
+      }
+      setShowSaveForm(false);
+    }
+  }, [isOpen, activeDiagram]);
+
+  const allTemplates = useMemo(() => {
+    const customMapped = customTemplates.map((ct) => ({
+      id: ct.id,
+      name: ct.name,
+      category: ct.category as string,
+      description: ct.description,
+      icon: ct.icon,
+      nodeCount: ct.nodeCount,
+      badge: ct.badge,
+      isCustom: true,
+      build: () => instantiateCustomTemplate(ct),
+    }));
+    const builtInMapped = TEMPLATE_CATALOG.map((t) => ({
+      ...t,
+      category: t.category as string,
+      isCustom: false,
+    }));
+    return [...customMapped, ...builtInMapped];
+  }, [customTemplates]);
 
   const categories = useMemo(() => {
-    const cats = new Set(TEMPLATE_CATALOG.map((t) => t.category));
+    const cats = new Set(allTemplates.map((t) => t.category));
     return ["All", ...Array.from(cats)];
-  }, []);
+  }, [allTemplates]);
 
   const filteredTemplates = useMemo(() => {
-    return TEMPLATE_CATALOG.filter((t) => {
+    return allTemplates.filter((t) => {
       const matchesCategory =
         selectedCategory === "All" || t.category === selectedCategory;
       const matchesSearch =
@@ -29,7 +76,25 @@ export function TemplateModal({
         t.description.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [allTemplates, selectedCategory, searchQuery]);
+
+  const handleSaveCurrentAsTemplate = () => {
+    if (!activeDiagram || !tplName.trim()) return;
+    saveCustomTemplate(activeDiagram, {
+      name: tplName.trim(),
+      description: tplDesc.trim(),
+      icon: tplIcon,
+    });
+    setCustomTemplates(listCustomTemplates());
+    setSelectedCategory("Custom Client");
+    setShowSaveForm(false);
+    setTplDesc("");
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    deleteCustomTemplate(id);
+    setCustomTemplates(listCustomTemplates());
+  };
 
   if (!isOpen) return null;
 
@@ -57,13 +122,78 @@ export function TemplateModal({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-gray-400 hover:bg-gray-800 hover:text-gray-200 transition"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            {activeDiagram && activeDiagram.nodes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowSaveForm((v) => !v)}
+                className="rounded-lg border border-emerald-600/60 bg-emerald-950/50 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-900/60 transition cursor-pointer"
+              >
+                {showSaveForm ? "Cancel" : "⭐ Save Current Flow as Client Template"}
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="rounded-lg p-2 text-gray-400 hover:bg-gray-800 hover:text-gray-200 transition"
+            >
+              ✕
+            </button>
+          </div>
         </div>
+
+        {/* Save Current Flow as Reusable Client Template Form */}
+        {showSaveForm && activeDiagram && (
+          <div className="border-b border-emerald-800/60 bg-emerald-950/20 px-6 py-4 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              ⭐ Save Active Diagram + Call CX Scripts as Reusable Client Template
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input
+                type="text"
+                aria-label="Template Name"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                placeholder="Client / Template Name"
+                className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
+              />
+              <input
+                type="text"
+                aria-label="Template Description"
+                value={tplDesc}
+                onChange={(e) => setTplDesc(e.target.value)}
+                placeholder="Short description (optional)"
+                className="sm:col-span-2 rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-gray-400">Icon:</span>
+                {CLIENT_TEMPLATE_ICONS.map((ic) => (
+                  <button
+                    key={ic}
+                    type="button"
+                    onClick={() => setTplIcon(ic)}
+                    className={`rounded-md px-2 py-1 text-sm border transition cursor-pointer ${
+                      tplIcon === ic
+                        ? "border-emerald-400 bg-emerald-900/60"
+                        : "border-gray-800 bg-gray-900 hover:border-gray-700"
+                    }`}
+                  >
+                    {ic}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={!tplName.trim()}
+                onClick={handleSaveCurrentAsTemplate}
+                className="rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 px-4 py-1.5 text-xs font-bold text-white transition cursor-pointer"
+              >
+                Save Client Template
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Search & Category Filter */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-gray-800/80 px-6 py-3.5 bg-gray-950/20">
@@ -129,20 +259,32 @@ export function TemplateModal({
                 </p>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-gray-800/80 flex items-center justify-between">
+              <div className="mt-5 pt-3 border-t border-gray-800/80 flex items-center justify-between gap-2">
                 <span className="text-[11px] text-gray-500">
-                  Ready to customize & animate
+                  {template.isCustom ? "Saved custom client blueprint" : "Ready to customize & animate"}
                 </span>
-                <button
-                  onClick={() => {
-                    const built = template.build();
-                    onSelectTemplate(built);
-                    onClose();
-                  }}
-                  className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white shadow hover:bg-sky-500 active:scale-95 transition"
-                >
-                  Use Template →
-                </button>
+                <div className="flex items-center gap-2">
+                  {template.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustom(template.id)}
+                      className="rounded-lg border border-rose-900/50 bg-rose-950/30 px-2.5 py-1.5 text-xs text-rose-400 hover:bg-rose-900/50 transition cursor-pointer"
+                      title="Delete custom template"
+                    >
+                      🗑️
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      const built = template.build();
+                      onSelectTemplate(built);
+                      onClose();
+                    }}
+                    className="rounded-lg bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white shadow hover:bg-sky-500 active:scale-95 transition"
+                  >
+                    Use Template →
+                  </button>
+                </div>
               </div>
             </div>
           ))}

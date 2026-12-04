@@ -97,6 +97,9 @@ interface EditorState {
   toggleInspector: () => void;
   setShowInspector: (show: boolean) => void;
 
+  showSketchModal: boolean;
+  setShowSketchModal: (show: boolean) => void;
+
   // Search & Spotlight Highlight
   highlightedNodeId: string | null;
   highlightSource: "search" | "call-cx" | null;
@@ -180,6 +183,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   showInspector: true,
   toggleInspector: () => set((s) => ({ showInspector: !s.showInspector })),
   setShowInspector: (show) => set({ showInspector: show }),
+
+  showSketchModal: false,
+  setShowSketchModal: (show) => set({ showSketchModal: show }),
 
   highlightedNodeId: null,
   highlightSource: null,

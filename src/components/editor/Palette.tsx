@@ -7,6 +7,7 @@ export function Palette() {
   const theme = useThemeStore((s) => s.theme);
   const isDark = theme === "dark";
   const togglePalette = useEditorStore((s) => s.togglePalette);
+  const setShowSketchModal = useEditorStore((s) => s.setShowSketchModal);
 
   return (
     <aside
@@ -38,6 +39,20 @@ export function Palette() {
         </button>
       </div>
       <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={() => setShowSketchModal(true)}
+          className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold border transition cursor-pointer ${
+            isDark
+              ? "border-amber-600/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/50"
+              : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 shadow-xs"
+          }`}
+          title="Upload paper sketch photo or draw to auto-create flow"
+        >
+          <span>📸</span>
+          <span className="truncate">Paper Sketch → Flow</span>
+        </button>
+
         {NODE_KINDS.map((k) => (
           <div
             key={k}

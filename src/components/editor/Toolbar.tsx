@@ -70,7 +70,8 @@ export function Toolbar({
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showAiModal, setShowAiModal] = useState(false);
-  const [showSketchModal, setShowSketchModal] = useState(false);
+  const showSketchModal = useEditorStore((s) => s.showSketchModal);
+  const setShowSketchModal = useEditorStore((s) => s.setShowSketchModal);
   const [showShare, setShowShare] = useState(false);
   const [showRoutingMenu, setShowRoutingMenu] = useState(false);
   const [showCanvasColorMenu, setShowCanvasColorMenu] = useState(false);
@@ -566,20 +567,6 @@ export function Toolbar({
           <span className="text-xs font-bold hidden 2xl:inline">AI Flow</span>
         </button>
 
-        {/* Paper Sketch to High-Class Flow */}
-        <button
-          className={`rounded-lg border px-2 py-1 text-xs font-semibold transition flex items-center gap-1 shadow-xs shrink-0 cursor-pointer ${
-            isDark
-              ? "border-amber-600/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/50 hover:border-amber-400"
-              : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:border-amber-500"
-          }`}
-          onClick={() => setShowSketchModal(true)}
-          title="Convert Hand-Drawn Paper Sketch or Whiteboard Photo into High-Class Flowchart"
-        >
-          <span className="text-xs">📸</span>
-          <span className="text-xs font-bold hidden 2xl:inline">Sketch</span>
-        </button>
-
         {/* Templates */}
         <button
           className={`rounded-lg border px-2 py-1 text-xs font-semibold transition flex items-center gap-1 shrink-0 ${
@@ -756,6 +743,23 @@ export function Toolbar({
       <div className={`flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto pl-1.5 border-l ${
         isDark ? "border-[#232c3d]" : "border-slate-200"
       }`}>
+        {/* Paper Sketch to Flowchart Studio (Always Pinned & Visible) */}
+        <button
+          type="button"
+          onClick={() => setShowSketchModal(true)}
+          className={`rounded-lg px-2 py-1 text-xs font-bold border transition flex items-center gap-1 shrink-0 cursor-pointer ${
+            showSketchModal
+              ? "bg-amber-600 border-amber-400 text-white shadow-xs"
+              : isDark
+              ? "border-amber-600/50 bg-amber-950/30 text-amber-200 hover:bg-amber-900/50 hover:text-white"
+              : "border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500 hover:bg-amber-100 shadow-xs"
+          }`}
+          title="Upload Paper Sketch Photo or Draw to Generate High-Class Flowchart"
+        >
+          <span>📸</span>
+          <span className="hidden sm:inline">Sketch</span>
+        </button>
+
         {/* Customer Journey Live Call CX Simulator Toggle (Always Visible) */}
         <button
           type="button"

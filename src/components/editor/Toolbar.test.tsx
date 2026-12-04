@@ -47,3 +47,13 @@ test("clicking Export arrow opens quick download dropdown menu", () => {
   fireEvent.click(screen.getByText("Quick PNG Image"));
   expect(onExportImage).toHaveBeenCalledWith("png");
 });
+
+test("pinned Sketch button opens Paper Sketch Studio modal", () => {
+  useEditorStore.getState().loadDiagram(createEmptyDiagram("SketchTest"));
+  useEditorStore.getState().setShowSketchModal(false);
+  render(<Toolbar onPresent={() => {}} onExportImage={() => {}} onBack={() => {}} />);
+
+  fireEvent.click(screen.getByRole("button", { name: /sketch/i }));
+  expect(useEditorStore.getState().showSketchModal).toBe(true);
+  expect(screen.getByRole("button", { name: /upload paper photo/i })).toBeInTheDocument();
+});

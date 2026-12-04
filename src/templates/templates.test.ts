@@ -36,9 +36,8 @@ test("all templates build valid, unique diagrams with accurate metadata", () => 
       expect(nodeIds.has(e.target)).toBe(true);
     }
 
-    // Any attached callConfig references a valid scenario
-    if (d.callConfig?.selectedScenarioId) {
-      expect(validScenarioIds.has(d.callConfig.selectedScenarioId)).toBe(true);
-    }
+    // Every template carries an explicit valid Call CX scenario binding
+    expect(d.callConfig?.selectedScenarioId).toBeTruthy();
+    expect(validScenarioIds.has(d.callConfig!.selectedScenarioId!)).toBe(true);
   }
 });

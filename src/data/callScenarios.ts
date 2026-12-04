@@ -661,8 +661,656 @@ export const CALL_SCENARIOS: CallScenario[] = [
         sender: "system",
         text: "SecOps dispute case confirmed. Confirmation SMS & Email dispatched. First Contact Resolution (FCR): 100%.",
         timeOffset: "00:19",
+        targetNodeId: "fr7b",
         triggerNodeKeywords: ["sms receipt sent", "post-call", "storage"],
       },
     ],
   },
+  {
+    id: "hospital-triage",
+    name: "Hospital Emergency Triage & ICU Dispatch",
+    shortLabel: "Hospital ER Triage",
+    icon: "🏥",
+    description: "Emergency room AI triage desk: assesses vitals, detects Critical trauma cases, prepares ICU bay, and syncs EHR prescriptions.",
+    caller: {
+      name: "Meera Nair",
+      phone: "+91 98204 55110",
+      verified: true,
+      tier: "ER Priority Care",
+    },
+    messages: [
+      {
+        id: "hosp_m1",
+        sender: "system",
+        text: "ER Helpline Intake connected. Caller linked to Emergency Dept Triage Desk.",
+        subtext: "HL7 FHIR Patient Lookup ready • LiveKit Voice Bridge active",
+        timeOffset: "00:01",
+        targetNodeId: "hosp1",
+        triggerNodeKeywords: ["patient arrival", "emergency dept", "er intake"],
+      },
+      {
+        id: "hosp_m2",
+        sender: "bot",
+        text: "Hello, this is the Hospital Emergency Triage Desk. Please tell me the patient's main symptoms, breathing status, and current pulse or SpO2 if available.",
+        timeOffset: "00:03",
+        targetNodeId: "hosp2",
+        triggerNodeKeywords: ["nurse triage check", "spo2", "gcs pulse"],
+      },
+      {
+        id: "hosp_m3",
+        sender: "customer",
+        text: "My father is having severe chest pain, sweating heavily, and his SpO2 dropped to 88%!",
+        timeOffset: "00:08",
+        targetNodeId: "hosp2",
+        triggerNodeKeywords: ["nurse triage check", "triage"],
+        latencyMs: 92,
+      },
+      {
+        id: "hosp_m4",
+        sender: "system",
+        text: "ESI Score 1 (CRITICAL / TRAUMA) flagged! Chest pain + SpO2 88% triggers Code Red Trauma protocol.",
+        subtext: "Alerting On-Call Cardiologist & Trauma Bay 2",
+        timeOffset: "00:10",
+        targetNodeId: "hosp3",
+        triggerNodeKeywords: ["critical / trauma", "critical", "esi score"],
+        latencyMs: 38,
+      },
+      {
+        id: "hosp_m5",
+        sender: "bot",
+        text: "I am triggering Code Red Emergency Preparation right now. Trauma Bay 2 with Oxygen and Defibrillator standby is ready, and our trauma surgeon is alerted at the gate.",
+        timeOffset: "00:12",
+        targetNodeId: "hosp4a",
+        triggerNodeKeywords: ["prep trauma unit", "oxygen", "surgeon"],
+      },
+      {
+        id: "hosp_m6",
+        sender: "system",
+        text: "Emergency ICU Admit queued. EHR allergies & past cardiac medications pre-loaded on bedside monitor.",
+        timeOffset: "00:16",
+        targetNodeId: "hosp5a",
+        triggerNodeKeywords: ["emergency icu admit", "bedside telemetry", "icu"],
+      },
+      {
+        id: "hosp_m7",
+        sender: "customer",
+        text: "Thank you! We are pulling into the ER ambulance bay in 2 minutes. Does the doctor have his allergy records?",
+        timeOffset: "00:19",
+        targetNodeId: "hosp4b",
+        triggerNodeKeywords: ["ehr records search", "allergies", "medical history"],
+        latencyMs: 88,
+      },
+      {
+        id: "hosp_m8",
+        sender: "bot",
+        text: "Yes, his EHR allergies and prescription sheet have been synced directly to the attending doctor. Please proceed straight to Emergency Bay 2.",
+        timeOffset: "00:22",
+        targetNodeId: "hosp6",
+        triggerNodeKeywords: ["treatment done", "discharge", "prescription"],
+      },
+    ],
+  },
+  {
+    id: "ecommerce-support",
+    name: "E-Commerce Order Fulfillment & Tracking",
+    shortLabel: "E-Commerce Orders",
+    icon: "🛒",
+    description: "AI commerce assistant: handles checkout payment retries, ERP warehouse reservation, WMS packing, and live courier AWB tracking.",
+    caller: {
+      name: "Karan Malhotra",
+      phone: "+91 98118 44210",
+      verified: true,
+      tier: "Prime Member",
+    },
+    messages: [
+      {
+        id: "ec_m1",
+        sender: "system",
+        text: "Order #ORD-88412 checkout event received. Invoking Payment Gateway check.",
+        timeOffset: "00:01",
+        targetNodeId: "ec1",
+        triggerNodeKeywords: ["place order", "cart lock", "checkout"],
+      },
+      {
+        id: "ec_m2",
+        sender: "bot",
+        text: "Hi Karan! Welcome to ExpressMart Order Support. I see you placed order #ORD-88412 — how can I help with your order today?",
+        timeOffset: "00:03",
+        targetNodeId: "ec2",
+        triggerNodeKeywords: ["payment gateway", "razorpay", "stripe"],
+      },
+      {
+        id: "ec_m3",
+        sender: "customer",
+        text: "My UPI payment succeeded on retry, can you confirm if inventory is reserved and when it will ship?",
+        timeOffset: "00:07",
+        targetNodeId: "ec3",
+        triggerNodeKeywords: ["payment success", "payment gate"],
+        latencyMs: 95,
+      },
+      {
+        id: "ec_m4",
+        sender: "system",
+        text: "Payment Webhook APPROVED. ERP Inventory reserved at Mumbai Hub; WMS packing label AWB-902114 generated.",
+        timeOffset: "00:10",
+        targetNodeId: "ec4_inv",
+        triggerNodeKeywords: ["inventory reserve", "erp", "pick & pack"],
+        latencyMs: 42,
+      },
+      {
+        id: "ec_m5",
+        sender: "bot",
+        text: "Great news! Your payment is confirmed, stock is locked in our warehouse, and your parcel is packed and handed over to courier partner Delhivery under tracking AWB-902114.",
+        timeOffset: "00:13",
+        targetNodeId: "ec6_ship",
+        triggerNodeKeywords: ["courier dispatch", "tracking", "pick & pack"],
+      },
+      {
+        id: "ec_m6",
+        sender: "bot",
+        text: "Delivery is scheduled tomorrow by 6 PM with OTP verification at doorstep. I have also sent the live tracking link to your WhatsApp.",
+        timeOffset: "00:17",
+        targetNodeId: "ec7_done",
+        triggerNodeKeywords: ["order delivered", "otp proof", "csat"],
+      },
+    ],
+  },
+  {
+    id: "banking-kyc",
+    name: "FinTech Loan KYC & Instant Disbursal",
+    shortLabel: "Banking KYC & Loan",
+    icon: "🏦",
+    description: "Digital lending voice assistant: guides eKYC document upload, CIBIL bureau check, sanction letter eSign, and IMPS disbursement.",
+    caller: {
+      name: "Sneha Kulkarni",
+      phone: "+91 97650 33120",
+      verified: true,
+      tier: "Pre-Approved Borrower",
+    },
+    messages: [
+      {
+        id: "bk_m1",
+        sender: "system",
+        text: "Loan Application #LN-55201 opened from FinTech Portal. Starting DigiLocker eKYC check.",
+        timeOffset: "00:01",
+        targetNodeId: "bk1",
+        triggerNodeKeywords: ["loan request", "los intake", "portal"],
+      },
+      {
+        id: "bk_m2",
+        sender: "bot",
+        text: "Hello Sneha! Welcome to FinTrust Loan Desk. I have received your loan request for ₹5,00,000. Have you submitted your Aadhaar eKYC and 6-month bank statement?",
+        timeOffset: "00:03",
+        targetNodeId: "bk2",
+        triggerNodeKeywords: ["kyc & income form", "aadhaar", "digilocker"],
+      },
+      {
+        id: "bk_m3",
+        sender: "customer",
+        text: "Yes, I completed DigiLocker eKYC just now. Can you check my eligibility and CIBIL status?",
+        timeOffset: "00:07",
+        targetNodeId: "bk3",
+        triggerNodeKeywords: ["credit bureau api", "cibil", "experian"],
+        latencyMs: 90,
+      },
+      {
+        id: "bk_m4",
+        sender: "system",
+        text: "Credit Bureau API response: CIBIL Score 792 (>= 750 threshold). Core Banking Ledger risk check passed.",
+        timeOffset: "00:10",
+        targetNodeId: "bk5",
+        triggerNodeKeywords: ["score >= 750", "core banking ledger", "underwriting"],
+        latencyMs: 44,
+      },
+      {
+        id: "bk_m5",
+        sender: "bot",
+        text: "Congratulations Sneha! Your CIBIL score is 792 and your loan is approved at 10.5% p.a. Your digital Sanction Letter is ready for eSign.",
+        timeOffset: "00:13",
+        targetNodeId: "bk6a",
+        triggerNodeKeywords: ["sanction letter", "auto esign", "approved"],
+      },
+      {
+        id: "bk_m6",
+        sender: "bot",
+        text: "After the mandatory RBI cooling confirmation, ₹5,00,000 will be disbursed straight to your bank account via instant IMPS.",
+        timeOffset: "00:18",
+        targetNodeId: "bk8a",
+        triggerNodeKeywords: ["funds disbursed", "cooling buffer", "imps"],
+      },
+    ],
+  },
+  {
+    id: "crm-lead-flow",
+    name: "Omnichannel Lead-to-Deal CRM Qualification",
+    shortLabel: "CRM Lead & HDL",
+    icon: "🎯",
+    description: "Speed-to-lead AI qualification call within 30 seconds of web/Meta inquiry, lead scoring, and RM assignment.",
+    caller: {
+      name: "Vikram Verma",
+      phone: "+91 98711 60450",
+      verified: true,
+      tier: "Inbound Hot Lead",
+    },
+    messages: [
+      {
+        id: "crm_m1",
+        sender: "system",
+        text: "Meta Lead Webhook captured. Deduplication & city/pin enrichment complete in 4ms.",
+        timeOffset: "00:01",
+        targetNodeId: "crm1",
+        triggerNodeKeywords: ["lead capture", "customer engagement", "dedupe"],
+      },
+      {
+        id: "crm_m2",
+        sender: "bot",
+        text: "Hello Vikram! Thank you for inquiring with us 20 seconds ago. Are you evaluating this solution for immediate deployment this month?",
+        timeOffset: "00:03",
+        targetNodeId: "crm3",
+        triggerNodeKeywords: ["ai voice + whatsapp", "lead prioritization", "speed-to-lead"],
+      },
+      {
+        id: "crm_m3",
+        sender: "customer",
+        text: "Yes, we need a team deployment for 50 seats starting next week and want a commercial quote.",
+        timeOffset: "00:08",
+        targetNodeId: "crm4",
+        triggerNodeKeywords: ["hot qualified lead", "high-priority route", "score"],
+        latencyMs: 96,
+      },
+      {
+        id: "crm_m4",
+        sender: "system",
+        text: "Lead Score: 92/100 (HOT LEAD). Assigning Territory Relationship Manager with full CRM screen-pop.",
+        timeOffset: "00:11",
+        targetNodeId: "crm5a",
+        triggerNodeKeywords: ["territory rm assign", "intelligent contact", "data scrub"],
+      },
+      {
+        id: "crm_m5",
+        sender: "bot",
+        text: "Wonderful! I have shared our pricing deck on your WhatsApp and connected your profile to our Senior RM who will call you right away.",
+        timeOffset: "00:15",
+        targetNodeId: "crm6",
+        triggerNodeKeywords: ["deal pipeline", "channel execution", "experience tracking"],
+      },
+    ],
+  },
+  {
+    id: "itsm-helpdesk",
+    name: "Automated ITSM Helpdesk & L1/L2 Triage",
+    shortLabel: "ITSM Helpdesk",
+    icon: "🛠️",
+    description: "Enterprise IT Service Desk voice bot: verifies CMDB asset, auto-heals L1 VPN/SSO locks, or escalates L2 Jira ticket.",
+    caller: {
+      name: "Pooja Iyer",
+      phone: "Ext. 4092 (IT Internal)",
+      verified: true,
+      tier: "Engineering Staff",
+    },
+    messages: [
+      {
+        id: "it_m1",
+        sender: "system",
+        text: "ITSM Voice Ticket #INC-4402 created. CMDB asset lookup matched MacBook Pro #AST-992.",
+        timeOffset: "00:01",
+        targetNodeId: "it1",
+        triggerNodeKeywords: ["support ticket", "intake", "cmdb"],
+      },
+      {
+        id: "it_m2",
+        sender: "bot",
+        text: "Hi Pooja, welcome to Enterprise IT Helpdesk AI. Are you calling about an SSO/VPN password lockout or hardware/software access?",
+        timeOffset: "00:03",
+        targetNodeId: "it2",
+        triggerNodeKeywords: ["ai classification", "cmdb", "routing"],
+      },
+      {
+        id: "it_m3",
+        sender: "customer",
+        text: "My Okta SSO account got locked after changing my password and VPN won't connect.",
+        timeOffset: "00:07",
+        targetNodeId: "it3",
+        triggerNodeKeywords: ["l1 auto-resolvable", "self-heal"],
+        latencyMs: 88,
+      },
+      {
+        id: "it_m4",
+        sender: "bot",
+        text: "This is an L1 self-heal issue. After verifying your MFA token, I have unlocked your Okta SSO profile and pushed a fresh VPN certificate automatically.",
+        timeOffset: "00:11",
+        targetNodeId: "it4a",
+        triggerNodeKeywords: ["ai self-heal action", "reset sso", "unlock"],
+      },
+      {
+        id: "it_m5",
+        sender: "system",
+        text: "Ticket #INC-4402 auto-resolved in 24 seconds. SLA Knowledge Base updated.",
+        timeOffset: "00:15",
+        targetNodeId: "it5",
+        triggerNodeKeywords: ["sla & audit", "knowledge db"],
+      },
+    ],
+  },
+  {
+    id: "devops-incident",
+    name: "DevOps CI/CD Release & P1 Incident War Room",
+    shortLabel: "DevOps & Incident",
+    icon: "🚀",
+    description: "AIOps incident & release copilot: tracks Kubernetes canary rollouts, smoke check failures, P1 pager alerts, and auto-rollbacks.",
+    caller: {
+      name: "Arjun Rao",
+      phone: "+91 99100 77812",
+      verified: true,
+      tier: "On-Call SRE Commander",
+    },
+    messages: [
+      {
+        id: "dev_m1",
+        sender: "system",
+        text: "Datadog & ArgoCD Webhook received: Production canary v2.14.0 showing 5xx spike (> 0.4%).",
+        timeOffset: "00:01",
+        targetNodeId: "inc1",
+        triggerNodeKeywords: ["incident detected", "code commit", "git pull request", "event stream"],
+      },
+      {
+        id: "dev_m2",
+        sender: "bot",
+        text: "Alert Arjun! Staging smoke checks passed, but Istio Canary 10% detected elevated 5xx errors in Checkout Service. Should I trigger instant rollback to v2.13.9?",
+        timeOffset: "00:04",
+        targetNodeId: "inc3",
+        triggerNodeKeywords: ["smoke tests pass", "5xx error", "is p1 critical", "triage"],
+      },
+      {
+        id: "dev_m3",
+        sender: "customer",
+        text: "Yes, execute immediate auto-rollback to stable v1 and open a P1 War Room bridge with post-mortem logs.",
+        timeOffset: "00:08",
+        targetNodeId: "inc4_p1",
+        triggerNodeKeywords: ["page commander", "rollback staging", "auto-rollback"],
+        latencyMs: 85,
+      },
+      {
+        id: "dev_m4",
+        sender: "bot",
+        text: "Auto-rollback complete in 11 seconds! Traffic is back to 100% healthy on stable release, PagerDuty alert cleared, and Slack + Post-Mortem RCA draft are ready.",
+        timeOffset: "00:13",
+        targetNodeId: "inc6_rca",
+        triggerNodeKeywords: ["post-mortem", "slack release", "alert on-call"],
+      },
+    ],
+  },
+  {
+    id: "auth-sso-billing",
+    name: "Enterprise Security Auth, SSO & Billing Desk",
+    shortLabel: "Auth, SSO & Billing",
+    icon: "🔐",
+    description: "SaaS Account & Security Voice Desk: resolves 2FA/OTP verification, Okta SAML federation, and subscription dunning/GST invoices.",
+    caller: {
+      name: "Devika Sen",
+      phone: "+91 98301 22480",
+      verified: true,
+      tier: "Workspace Admin",
+    },
+    messages: [
+      {
+        id: "auth_m1",
+        sender: "system",
+        text: "Tenant Auth/Billing verification initiated via Zero-Trust Gateway.",
+        timeOffset: "00:01",
+        targetNodeId: "auth1",
+        triggerNodeKeywords: ["user visits app", "client api", "workspace signup"],
+      },
+      {
+        id: "auth_m2",
+        sender: "bot",
+        text: "Hello Devika! Welcome to Worxpertise Security & Billing Support. I can verify your 2FA OTP, check SAML SSO federation, or resend your GST invoice.",
+        timeOffset: "00:03",
+        targetNodeId: "auth4",
+        triggerNodeKeywords: ["2fa enabled", "enterprise idp", "usage metering"],
+      },
+      {
+        id: "auth_m3",
+        sender: "customer",
+        text: "Please verify my 6-digit OTP 482910 and send our updated Pro subscription GST invoice.",
+        timeOffset: "00:07",
+        targetNodeId: "auth6_verify",
+        triggerNodeKeywords: ["verify otp", "rbac & quota", "upgrade / charge"],
+        latencyMs: 90,
+      },
+      {
+        id: "auth_m4",
+        sender: "bot",
+        text: "OTP verified cleanly! Your RS256 JWT session and Enterprise SSO tokens are active, payment mandate succeeded, and the GST Invoice PDF has been emailed.",
+        timeOffset: "00:12",
+        targetNodeId: "auth8_dash",
+        triggerNodeKeywords: ["dashboard session", "route to microservice", "gst invoice"],
+      },
+    ],
+  },
+  {
+    id: "rag-copilot",
+    name: "Enterprise RAG AI Copilot & Grounding Check",
+    shortLabel: "RAG AI Copilot",
+    icon: "🧠",
+    description: "Knowledge-grounded AI voice agent: strips PII, searches hybrid pgvector KB, verifies >= 0.82 confidence, and answers with citations.",
+    caller: {
+      name: "Ritesh Kapoor",
+      phone: "+91 98105 90112",
+      verified: true,
+      tier: "Enterprise Architect",
+    },
+    messages: [
+      {
+        id: "rag_m1",
+        sender: "system",
+        text: "Omnichannel query received. PII Redaction Guard active (zero Aadhaar/card tokens exposed).",
+        timeOffset: "00:01",
+        targetNodeId: "rag2",
+        triggerNodeKeywords: ["pii redaction guard", "omnichannel query"],
+      },
+      {
+        id: "rag_m2",
+        sender: "customer",
+        text: "What is our SLA uptime guarantee and data retention policy for call recordings?",
+        timeOffset: "00:04",
+        targetNodeId: "rag3",
+        triggerNodeKeywords: ["hybrid vector kb", "pgvector"],
+        latencyMs: 91,
+      },
+      {
+        id: "rag_m3",
+        sender: "system",
+        text: "Hybrid Vector Search returned Top-5 policy chunks. Grounding Confidence: 0.94 (>= 0.82 pass).",
+        timeOffset: "00:06",
+        targetNodeId: "rag4",
+        triggerNodeKeywords: ["grounding >= 0.82", "hallucination gate"],
+        latencyMs: 42,
+      },
+      {
+        id: "rag_m4",
+        sender: "bot",
+        text: "Per Section 4.2 of our Enterprise Policy KB, we guarantee 99.99% voice uptime SLA with encrypted dual-channel PostgreSQL/S3 retention for 365 days.",
+        timeOffset: "00:09",
+        targetNodeId: "rag5a",
+        triggerNodeKeywords: ["grounded llm synthesis", "output compliance"],
+      },
+      {
+        id: "rag_m5",
+        sender: "system",
+        text: "Response Guardrail Check passed. CSAT Faithfulness Telemetry logged: 4.9/5.",
+        timeOffset: "00:13",
+        targetNodeId: "rag7",
+        triggerNodeKeywords: ["tts & eval telemetry", "output compliance"],
+      },
+    ],
+  },
 ];
+
+/**
+ * Resolves the best matching built-in Call CX scenario for a diagram's title
+ * so each template opens with its own domain-authentic Call CX script.
+ */
+export function defaultScenarioForDiagram(diagramName: string): string {
+  const n = (diagramName || "").toLowerCase();
+  if (
+    n.includes("hero") ||
+    n.includes("hmc") ||
+    n.includes("vida") ||
+    n.includes("harley")
+  ) {
+    return "hmc-inbound-sales";
+  }
+  if (n.includes("itsm") || n.includes("helpdesk")) return "itsm-helpdesk";
+  if (
+    n.includes("hospital") ||
+    n.includes("emergency") ||
+    n.includes("patient") ||
+    n.includes("medical triage")
+  ) {
+    return "hospital-triage";
+  }
+  if (
+    n.includes("e-commerce") ||
+    n.includes("ecommerce") ||
+    n.includes("fulfillment") ||
+    n.includes("order ")
+  ) {
+    return "ecommerce-support";
+  }
+  if (n.includes("fraud")) return "fraud-verification";
+  if (
+    n.includes("banking") ||
+    n.includes("kyc") ||
+    n.includes("loan") ||
+    n.includes("fintech")
+  ) {
+    return "banking-kyc";
+  }
+  if (
+    n.includes("ci/cd") ||
+    n.includes("cicd") ||
+    n.includes("kubernetes") ||
+    n.includes("gitops") ||
+    n.includes("etl") ||
+    n.includes("big data") ||
+    n.includes("incident") ||
+    n.includes("devops")
+  ) {
+    return "devops-incident";
+  }
+  if (
+    n.includes("auth") ||
+    n.includes("2fa") ||
+    n.includes("sso") ||
+    n.includes("billing") ||
+    n.includes("subscription") ||
+    n.includes("gateway")
+  ) {
+    return "auth-sso-billing";
+  }
+  if (n.includes("rag") || n.includes("copilot")) return "rag-copilot";
+  if (n.includes("crm") || n.includes("lead") || n.includes("hdl")) {
+    return "crm-lead-flow";
+  }
+  if (
+    n.includes("outbound") ||
+    n.includes("campaign") ||
+    n.includes("renewal")
+  ) {
+    return "outbound-campaign";
+  }
+  if (n.includes("acd") || n.includes("routing") || n.includes("call center")) {
+    return "telecom-acd";
+  }
+  return "human-escalation";
+}
+
+/**
+ * Returns domain-specific Quick Prompt chips tailored to the active Call CX scenario.
+ */
+export function getQuickPromptsForScenario(scenarioId: string): string[] {
+  if (scenarioId.startsWith("hmc-")) {
+    return [
+      "VIDA EV info",
+      "Harley-Davidson query",
+      "Service / Complaint transfer",
+      "Pin code 110001 dealers",
+      "2-Wheeler Exchange offer",
+      "No test ride, confirm visit",
+      "Off-hours calling",
+    ];
+  }
+  switch (scenarioId) {
+    case "hospital-triage":
+      return [
+        "Chest pain & low SpO2 emergency",
+        "Check EHR allergy records",
+        "Stable fever OPD visit",
+        "Prepare ICU Trauma Bay",
+      ];
+    case "ecommerce-support":
+      return [
+        "Track courier AWB status",
+        "UPI payment retry link",
+        "Confirm warehouse dispatch",
+        "Cancel & refund order",
+      ];
+    case "banking-kyc":
+      return [
+        "Check CIBIL score eligibility",
+        "Verify DigiLocker eKYC",
+        "Download Sanction Letter",
+        "IMPS loan disbursement ETA",
+      ];
+    case "fraud-verification":
+      return [
+        "Freeze compromised card now",
+        "Transaction was unauthorized",
+        "Authorize safe payment",
+        "Issue virtual replacement card",
+      ];
+    case "itsm-helpdesk":
+      return [
+        "Unlock my Okta SSO account",
+        "Reset corporate VPN access",
+        "Create L2 Jira escalation",
+        "Check ticket SLA status",
+      ];
+    case "devops-incident":
+      return [
+        "Rollback canary to stable v1",
+        "Trigger P1 War Room bridge",
+        "Check staging smoke status",
+        "Generate post-mortem RCA",
+      ];
+    case "auth-sso-billing":
+      return [
+        "Verify 2FA OTP code",
+        "Check SAML SSO federation",
+        "Download GST Invoice PDF",
+        "Retry failed card mandate",
+      ];
+    case "rag-copilot":
+      return [
+        "What is our voice uptime SLA?",
+        "Show data retention policy",
+        "Escalate low-confidence query",
+        "Verify PII redaction guard",
+      ];
+    case "crm-lead-flow":
+      return [
+        "Request 50-seat commercial quote",
+        "Send WhatsApp brochure",
+        "Connect Territory RM now",
+        "Schedule product callback",
+      ];
+    default:
+      return [
+        "Check ticket status",
+        "Connect to supervisor",
+        "Confirm review appointment",
+        "Billing & refund update",
+      ];
+  }
+}

@@ -455,7 +455,9 @@ export function buildRagSupportAgentTemplate(): Diagram {
     edge("e_r5b", "rag5b", "rag7", "#f43f5e"),
   ];
 
-  return createDiagram("rag-copilot", "Enterprise RAG AI Copilot & Guardrail Flow", nodes, edges);
+  return createDiagram("rag-copilot", "Enterprise RAG AI Copilot & Guardrail Flow", nodes, edges, {
+    selectedScenarioId: "rag-copilot",
+  });
 }
 
 // 6. Intelligent Call Center ACD & Skill Routing
@@ -554,7 +556,9 @@ export function buildBankingTemplate(): Diagram {
     edge("e_bk6b", "bk6b", "bk7b", "#f43f5e"),
   ];
 
-  return createDiagram("banking", "FinTech Banking KYC & Loan Engine", nodes, edges);
+  return createDiagram("banking", "FinTech Banking KYC & Loan Engine", nodes, edges, {
+    selectedScenarioId: "banking-kyc",
+  });
 }
 
 // 8. FinTech Real-Time Fraud Detection Engine
@@ -644,7 +648,9 @@ export function buildEcommerceTemplate(): Diagram {
     edge("e_ec6", "ec6_ship", "ec7_done", "#34d399"),
   ];
 
-  return createDiagram("ecommerce", "E-Commerce Order Fulfillment", nodes, edges);
+  return createDiagram("ecommerce", "E-Commerce Order Fulfillment", nodes, edges, {
+    selectedScenarioId: "ecommerce-support",
+  });
 }
 
 // 10. Enterprise Lead-to-Deal Omnichannel CRM Flow (NEW - Hardware & CRM)
@@ -683,7 +689,9 @@ export function buildOmnichannelCrmLeadTemplate(): Diagram {
     edge("e_c5b", "crm5b", "crm6", "#60a5fa"),
   ];
 
-  return createDiagram("crm-lead", "Omnichannel Lead-to-Deal CRM Automation", nodes, edges);
+  return createDiagram("crm-lead", "Omnichannel Lead-to-Deal CRM Automation", nodes, edges, {
+    selectedScenarioId: "crm-lead-flow",
+  });
 }
 
 // 11. User Authentication & 2FA Flow (Product & Auth)
@@ -730,7 +738,9 @@ export function buildAuthTemplate(): Diagram {
     edge("e_auth7", "auth7_jwt", "auth8_dash", "#10b981"),
   ];
 
-  return createDiagram("auth", "User Authentication & 2FA Flow", nodes, edges);
+  return createDiagram("auth", "User Authentication & 2FA Flow", nodes, edges, {
+    selectedScenarioId: "auth-sso-billing",
+  });
 }
 
 // 12. Zero-Trust Enterprise SSO & API Gateway (NEW - Product & Auth)
@@ -769,7 +779,9 @@ export function buildOAuthSsoGatewayTemplate(): Diagram {
     edge("e_sso5b", "sso5b", "sso6", "#f43f5e"),
   ];
 
-  return createDiagram("sso-gateway", "Zero-Trust Enterprise SSO & API Gateway", nodes, edges);
+  return createDiagram("sso-gateway", "Zero-Trust Enterprise SSO & API Gateway", nodes, edges, {
+    selectedScenarioId: "auth-sso-billing",
+  });
 }
 
 // 13. SaaS Subscription & Metered Billing Engine (NEW - Product & Auth)
@@ -804,7 +816,9 @@ export function buildSaasBillingTemplate(): Diagram {
     edge("e_b4a_inv", "bill4a", "bill5", "#10b981"),
   ];
 
-  return createDiagram("saas-billing", "SaaS Subscription & Metered Billing Engine", nodes, edges);
+  return createDiagram("saas-billing", "SaaS Subscription & Metered Billing Engine", nodes, edges, {
+    selectedScenarioId: "auth-sso-billing",
+  });
 }
 
 // 14. CI/CD Cloud Deployment Pipeline (DevOps)
@@ -850,7 +864,9 @@ export function buildCicdTemplate(): Diagram {
     edge("e_ci6_no", "ci6b", "ci7b", "#f43f5e", "dots"),
   ];
 
-  return createDiagram("cicd", "CI/CD Cloud Deployment Pipeline", nodes, edges);
+  return createDiagram("cicd", "CI/CD Cloud Deployment Pipeline", nodes, edges, {
+    selectedScenarioId: "devops-incident",
+  });
 }
 
 // 15. Kubernetes GitOps & Service Mesh CI/CD (DevOps)
@@ -893,7 +909,9 @@ export function buildK8sMeshTemplate(): Diagram {
     edge("e_k8s6b", "k8s6b", "k8s7", "#f43f5e"),
   ];
 
-  return createDiagram("k8s-mesh", "Kubernetes GitOps & Service Mesh CI/CD", nodes, edges);
+  return createDiagram("k8s-mesh", "Kubernetes GitOps & Service Mesh CI/CD", nodes, edges, {
+    selectedScenarioId: "devops-incident",
+  });
 }
 
 // 16. Real-Time Big Data & Event Stream ETL Pipeline (DevOps)
@@ -927,7 +945,9 @@ export function buildEtlTemplate(): Diagram {
     edge("e_etl5", "etl5", "etl6", "#34d399", "dots"),
   ];
 
-  return createDiagram("etl", "Real-Time Big Data ETL Pipeline", nodes, edges);
+  return createDiagram("etl", "Real-Time Big Data ETL Pipeline", nodes, edges, {
+    selectedScenarioId: "devops-incident",
+  });
 }
 
 // 17. Automated ITSM Helpdesk & L1/L2 AI Ticket Triage (NEW - Support & IT)
@@ -962,7 +982,9 @@ export function buildItsmHelpdeskTemplate(): Diagram {
     edge("e_it4b", "it4b", "it5", "#60a5fa"),
   ];
 
-  return createDiagram("itsm-helpdesk", "Automated ITSM Helpdesk & L1/L2 Triage", nodes, edges);
+  return createDiagram("itsm-helpdesk", "Automated ITSM Helpdesk & L1/L2 Triage", nodes, edges, {
+    selectedScenarioId: "itsm-helpdesk",
+  });
 }
 
 // 18. Hospital Emergency Triage & Patient Admission (Support & IT)
@@ -1005,7 +1027,9 @@ export function buildHospitalTemplate(): Diagram {
     edge("e_h5b", "hosp5b", "hosp6", "#10b981"),
   ];
 
-  return createDiagram("hospital", "Hospital Emergency Triage System", nodes, edges);
+  return createDiagram("hospital", "Hospital Emergency Triage System", nodes, edges, {
+    selectedScenarioId: "hospital-triage",
+  });
 }
 
 // 19. Incident & Bug Escalation Matrix (Support & IT)
@@ -1047,7 +1071,9 @@ export function buildIncidentTemplate(): Diagram {
     edge("e_inc4_p2", "inc4_p2", "inc5_sched", "#60a5fa"),
   ];
 
-  return createDiagram("incident", "Incident & Bug Escalation Matrix", nodes, edges);
+  return createDiagram("incident", "Incident & Bug Escalation Matrix", nodes, edges, {
+    selectedScenarioId: "devops-incident",
+  });
 }
 
 // Master Template Catalog (20 Production-Grade Templates across 6 Categories)

@@ -1,4 +1,9 @@
-import { CALL_SCENARIOS, type CallScenario } from "../data/callScenarios";
+import {
+  CALL_SCENARIOS,
+  defaultScenarioForDiagram,
+  getQuickPromptsForScenario,
+  type CallScenario,
+} from "../data/callScenarios";
 import type { Diagram, FlowNode, Accent, NodeHealthStatus } from "../types";
 import { diagramBounds, sanitizeFilename } from "./exportDiagram";
 import { buildGuidedTour } from "./guidedTour";
@@ -504,18 +509,7 @@ export function exportInteractiveHtml(
     }
   }
 
-  const lowerDiagramName = (diagram.name || "").toLowerCase();
-  const inferredScenarioId =
-    lowerDiagramName.includes("hero") || lowerDiagramName.includes("hmc") || lowerDiagramName.includes("voice")
-      ? "hmc-inbound-sales"
-      : lowerDiagramName.includes("acd") || lowerDiagramName.includes("routing") || lowerDiagramName.includes("call center")
-        ? "telecom-acd"
-        : lowerDiagramName.includes("fraud") || lowerDiagramName.includes("fintech") || lowerDiagramName.includes("kyc") || lowerDiagramName.includes("banking")
-          ? "fraud-verification"
-          : lowerDiagramName.includes("outbound") || lowerDiagramName.includes("campaign")
-            ? "outbound-campaign"
-            : CALL_SCENARIOS[0]?.id || "hmc-inbound-sales";
-
+  const inferredScenarioId = defaultScenarioForDiagram(diagram.name);
   const requestedScenarioId = diagram.callConfig?.selectedScenarioId;
   const defaultScenarioId =
     requestedScenarioId && mergedScenarios.some((s) => s.id === requestedScenarioId)
@@ -535,6 +529,7 @@ export function exportInteractiveHtml(
       icon: s.icon,
       isCustom: Boolean(s.isCustom),
       caller: s.caller,
+      quickPrompts: getQuickPromptsForScenario(s.id),
       messages: s.messages.map((m) => ({
         id: m.id,
         sender: m.sender,
@@ -1959,9 +1954,8 @@ export function exportInteractiveHtml(
       function renderCxPrompts() {
         if (!cxPromptsEl) return;
         const sc = getActiveCxScenario();
-        const isHmc = String(sc.id || "").indexOf("hmc-") === 0;
-        const chips = isHmc
-          ? ["VIDA EV info", "Harley-Davidson query", "Service / Complaint transfer", "Pin code 110001 dealers", "2-Wheeler Exchange offer", "No test ride, confirm visit"]
+        const chips = Array.isArray(sc.quickPrompts) && sc.quickPrompts.length > 0
+          ? sc.quickPrompts
           : ["Check ticket status", "Connect to supervisor", "Confirm review appointment", "Billing & refund update"];
         cxPromptsEl.innerHTML =
           '<span class="cx-lbl" style="flex-shrink:0;">Quick:</span>' +

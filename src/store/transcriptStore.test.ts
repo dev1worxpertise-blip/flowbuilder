@@ -153,4 +153,27 @@ describe("transcriptStore", () => {
     expect(useTranscriptStore.getState().selectedScenarioId).not.toBe(created.id);
     expect(useEditorStore.getState().diagram?.callConfig?.customScenarios?.[created.id]).toBeUndefined();
   });
+
+  it("auto-selects domain-specific Call CX scripts instead of defaulting every template to HMC Priya", () => {
+    const store = useTranscriptStore.getState();
+
+    store.syncFromDiagram("d_hosp", "Hospital Emergency Triage System");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("hospital-triage");
+    expect(useTranscriptStore.getState().getActiveScenario().caller.name).toBe("Meera Nair");
+
+    store.syncFromDiagram("d_ec", "E-Commerce Order Fulfillment");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("ecommerce-support");
+
+    store.syncFromDiagram("d_itsm", "Automated ITSM Helpdesk & L1/L2 Triage");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("itsm-helpdesk");
+
+    store.syncFromDiagram("d_cicd", "CI/CD Cloud Deployment Pipeline");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("devops-incident");
+
+    store.syncFromDiagram("d_bank", "FinTech Banking KYC & Loan Engine");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("banking-kyc");
+
+    store.syncFromDiagram("d_hmc", "Hero MotoCorp — HMC Inbound AI Sales Bot");
+    expect(useTranscriptStore.getState().selectedScenarioId).toBe("hmc-inbound-sales");
+  });
 });

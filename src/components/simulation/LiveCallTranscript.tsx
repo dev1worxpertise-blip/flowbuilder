@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranscriptStore } from "../../store/transcriptStore";
 import { useEditorStore } from "../../store/editorStore";
+import { getQuickPromptsForScenario } from "../../data/callScenarios";
 import { speakStep, stopSpeech, isSpeaking } from "../../lib/audioEngine";
 import type { FlowNode, TranscriptMessage } from "../../types";
 
@@ -112,7 +113,7 @@ export function LiveCallTranscript() {
   const [newScName, setNewScName] = useState("");
   const [newScCaller, setNewScCaller] = useState("");
   const [newScPhone, setNewScPhone] = useState("+91 72900 80900");
-  const [newScTier, setNewScTier] = useState("Advisor: Priya");
+  const [newScTier, setNewScTier] = useState("AI Voice Desk");
   const [cloneCurrentScript, setCloneCurrentScript] = useState(false);
 
   // Sync per-diagram Call CX scripts whenever active diagram changes
@@ -969,23 +970,7 @@ export function LiveCallTranscript() {
             <span className="text-gray-400 font-bold text-[9px] uppercase tracking-wider shrink-0">
               Quick Prompt:
             </span>
-            {(scenario.id.startsWith("hmc-")
-              ? [
-                  "VIDA EV info",
-                  "Harley-Davidson query",
-                  "Service / Complaint transfer",
-                  "Pin code 110001 dealers",
-                  "2-Wheeler Exchange offer",
-                  "No test ride, confirm visit",
-                  "Off-hours calling",
-                ]
-              : [
-                  "Check ticket status",
-                  "Connect to supervisor",
-                  "Confirm review appointment",
-                  "Billing & refund update",
-                ]
-            ).map((chip) => (
+            {getQuickPromptsForScenario(scenario.id).map((chip) => (
               <button
                 key={chip}
                 onClick={() => handleSendCustomer(chip)}

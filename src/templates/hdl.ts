@@ -78,5 +78,8 @@ export function buildHdlTemplate(): Diagram {
     edges,
     theme: "dark",
     canvasColor: "#0a0d15",
+    callConfig: {
+      selectedScenarioId: "crm-lead-flow",
+    },
   };
 }

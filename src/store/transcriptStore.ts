@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { CALL_SCENARIOS, type CallScenario, type TranscriptMessage } from "../data/callScenarios";
+import {
+  CALL_SCENARIOS,
+  defaultScenarioForDiagram,
+  type CallScenario,
+  type TranscriptMessage,
+} from "../data/callScenarios";
 import type { DiagramCallConfig } from "../types";
 import { useEditorStore } from "./editorStore";
 
@@ -13,17 +18,6 @@ export interface CreateCustomScenarioInput {
   advisorTier?: string;
   icon?: string;
   cloneCurrent?: boolean;
-}
-
-function defaultScenarioForDiagram(diagramName: string): string {
-  const n = diagramName.toLowerCase();
-  if (n.includes("hero") || n.includes("hmc") || n.includes("voice")) return "hmc-inbound-sales";
-  if (n.includes("acd") || n.includes("routing") || n.includes("call center")) return "telecom-acd";
-  if (n.includes("fraud") || n.includes("fintech") || n.includes("kyc") || n.includes("banking")) {
-    return "fraud-verification";
-  }
-  if (n.includes("outbound") || n.includes("campaign")) return "outbound-campaign";
-  return CALL_SCENARIOS[0]?.id || "hmc-inbound-sales";
 }
 
 function pushCallConfigToDiagram(
@@ -566,6 +560,58 @@ export const useTranscriptStore = create<TranscriptState>()(
             botTargetNodeId = "hmc_closing";
             botReplyText = "The complete information regarding this will be shared at the dealership.";
           }
+        } else if (scenario.id === "hospital-triage" || /chest pain|spo2|trauma|icu|ehr|opd|emergency|fever/i.test(lower)) {
+          if (/ehr|allergy|record|history/i.test(lower)) {
+            intentName = "ER_EHR_LOOKUP";
+            sysTargetNodeId = "hosp4b";
+            botTargetNodeId = "hosp4b";
+            botReplyText = "I have pulled the patient's EHR records via HL7 FHIR: allergies and active medications are synced with the attending physician.";
+          } else if (/stable|opd|fever|mild/i.test(lower)) {
+            intentName = "ER_OPD_STABLE_ROUTE";
+            sysTargetNodeId = "hosp3";
+            botTargetNodeId = "hosp5b";
+            botReplyText = "Vitals are stable. I have routed the patient to Standard OPD Triage and queued the digital prescription sheet.";
+          } else {
+            intentName = "ER_CODE_RED_TRAUMA";
+            sysTargetNodeId = "hosp3";
+            botTargetNodeId = "hosp4a";
+            botReplyText = "Code Red Trauma protocol activated! Trauma Bay 2 with oxygen, defibrillator, and the on-call surgeon are ready at the ambulance gate.";
+          }
+        } else if (scenario.id === "ecommerce-support" || /awb|courier|dispatch|warehouse|upi|order/i.test(lower)) {
+          intentName = "ECOMMERCE_ORDER_LOOKUP";
+          sysTargetNodeId = "ec4_inv";
+          botTargetNodeId = "ec6_ship";
+          botReplyText = "Your order payment is verified, warehouse inventory is locked, and Delhivery AWB-902114 is in transit with live WhatsApp tracking sent.";
+        } else if (scenario.id === "banking-kyc" || /cibil|digilocker|ekyc|sanction|imps|disburs/i.test(lower)) {
+          intentName = "BANKING_UNDERWRITING_API";
+          sysTargetNodeId = "bk5";
+          botTargetNodeId = "bk6a";
+          botReplyText = "DigiLocker eKYC and CIBIL check (Score 792) succeeded! Your Sanction Letter is ready for eSign followed by instant IMPS disbursement.";
+        } else if (scenario.id === "itsm-helpdesk" || /okta|sso|vpn|password|unlock|cmdb|l2/i.test(lower)) {
+          intentName = "ITSM_SELF_HEAL_EXECUTION";
+          sysTargetNodeId = "it3";
+          botTargetNodeId = "it4a";
+          botReplyText = "CMDB verified! I have unlocked your Okta SSO profile via L1 Self-Heal and pushed a fresh VPN token to your device.";
+        } else if (scenario.id === "devops-incident" || /rollback|canary|war room|smoke|post-mortem|rca/i.test(lower)) {
+          intentName = "DEVOPS_ROLLBACK_ORCHESTRATION";
+          sysTargetNodeId = "inc4_p1";
+          botTargetNodeId = "inc6_rca";
+          botReplyText = "Rollback to stable v1 completed cleanly! 5xx errors returned to 0.0%, PagerDuty alert resolved, and post-mortem draft published.";
+        } else if (scenario.id === "auth-sso-billing" || /otp|2fa|saml|gst invoice|mandate/i.test(lower)) {
+          intentName = "SECURITY_BILLING_SYNC";
+          sysTargetNodeId = "auth6_verify";
+          botTargetNodeId = "auth8_dash";
+          botReplyText = "Verification complete! Your RS256 JWT/SSO tokens are active and your subscription GST invoice PDF has been emailed.";
+        } else if (scenario.id === "rag-copilot" || /sla|retention|pii|grounding|policy/i.test(lower)) {
+          intentName = "RAG_GROUNDED_LOOKUP";
+          sysTargetNodeId = "rag3";
+          botTargetNodeId = "rag5a";
+          botReplyText = "Grounded in Policy KB (0.94 confidence): We guarantee 99.99% uptime SLA with 365-day encrypted retention and strict PII redaction.";
+        } else if (scenario.id === "crm-lead-flow" || /quote|seats|brochure|rm|whatsapp/i.test(lower)) {
+          intentName = "CRM_QUALIFICATION_ROUTER";
+          sysTargetNodeId = "crm4";
+          botTargetNodeId = "crm5a";
+          botReplyText = "Got it! I have scored your inquiry as Hot Priority, shared our deck on WhatsApp, and assigned a Senior Territory RM right away.";
         } else if (/supervisor|human|agent|manager|escalat/i.test(lower)) {
           intentName = "HUMAN_ESCALATION_REQUEST";
           sysKeywords = ["human transfer?", "transfer request"];

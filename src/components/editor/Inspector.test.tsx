@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Inspector } from "./Inspector";
 import { useEditorStore } from "../../store/editorStore";
+import { useTranscriptStore } from "../../store/transcriptStore";
 import { createEmptyDiagram } from "../../types";
 
 test("editing node title updates the store", () => {
@@ -156,4 +157,50 @@ test("edge speed, animation, color presets, and beam width update edge data in s
   // Click Emerald color preset
   fireEvent.click(screen.getByRole("button", { name: /color preset emerald/i }));
   expect(useEditorStore.getState().diagram!.edges[0].data.color).toBe("#10b981");
+});
+
+test("node-click Call CX Script Binding adds, edits, unbinds, and syncs to diagram.callConfig", () => {
+  const diagram = createEmptyDiagram("Client Sales Flow");
+  useEditorStore.getState().loadDiagram(diagram);
+  useEditorStore.getState().addNode("card", { x: 0, y: 0 });
+  const nodeId = useEditorStore.getState().diagram!.nodes[0].id;
+  useTranscriptStore.getState().syncFromDiagram(diagram.id, diagram.name);
+
+  render(<Inspector selection={{ kind: "node", id: nodeId }} />);
+
+  expect(screen.getByText(/call cx script binding \(0\)/i)).toBeInTheDocument();
+
+  // Add a new dialog bound to this node
+  fireEvent.change(screen.getByLabelText("New node dialog text"), {
+    target: { value: "Namaskar! Welcome to Custom Sales Desk." },
+  });
+  fireEvent.change(screen.getByLabelText("New dialog note"), {
+    target: { value: "Opening Greeting API" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /\+ bind dialog to/i }));
+
+  expect(screen.getByText(/call cx script binding \(1\)/i)).toBeInTheDocument();
+  const activeAfterAdd = useTranscriptStore.getState().getActiveScenario();
+  const boundMsg = activeAfterAdd.messages.find((m) => m.targetNodeId === nodeId);
+  expect(boundMsg).toBeDefined();
+  expect(boundMsg?.text).toBe("Namaskar! Welcome to Custom Sales Desk.");
+  expect(boundMsg?.subtext).toBe("Opening Greeting API");
+  expect(
+    useEditorStore.getState().diagram?.callConfig?.customScenarios?.[activeAfterAdd.id]
+  ).toBeDefined();
+
+  // Edit bound dialog inline
+  fireEvent.change(screen.getByLabelText("Bound dialog text"), {
+    target: { value: "Updated advisor greeting script." },
+  });
+  expect(
+    useTranscriptStore
+      .getState()
+      .getActiveScenario()
+      .messages.find((m) => m.id === boundMsg!.id)?.text
+  ).toBe("Updated advisor greeting script.");
+
+  // Unbind step from node
+  fireEvent.click(screen.getByLabelText("Unbind step"));
+  expect(screen.getByText(/call cx script binding \(0\)/i)).toBeInTheDocument();
 });

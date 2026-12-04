@@ -8,8 +8,8 @@ import { IconPickerModal } from "./IconPickerModal";
 import { useWebhookStore, getWebhookEndpointUrl, generateCurlSnippet } from "../../store/webhookStore";
 import { useAudioStore } from "../../store/audioStore";
 import { useTranscriptStore } from "../../store/transcriptStore";
-import { CALL_SCENARIOS } from "../../data/callScenarios";
 import { type SoundTheme } from "../../lib/audioEngine";
+import { NodeCallScriptSection } from "./NodeCallScriptSection";
 
 export type Sel =
   | { kind: "node" | "edge"; id: string }
@@ -67,6 +67,7 @@ export function Inspector({ selection, onClearSelection }: { selection: Sel; onC
   const setTranscriptViewMode = useTranscriptStore((s) => s.setViewMode);
   const resetScenarioToDefault = useTranscriptStore((s) => s.resetScenarioToDefault);
   const getActiveScenario = useTranscriptStore((s) => s.getActiveScenario);
+  const getAllScenarios = useTranscriptStore((s) => s.getAllScenarios);
 
   const quickIcons = useMemo(() => {
     if (!iconSearch.trim()) {
@@ -499,7 +500,7 @@ export function Inspector({ selection, onClearSelection }: { selection: Sel; onC
                     : "bg-white border-slate-300 text-slate-800"
                 }`}
               >
-                {CALL_SCENARIOS.map((sc) => (
+                {getAllScenarios().map((sc) => (
                   <option key={sc.id} value={sc.id}>
                     {sc.icon} {sc.shortLabel}
                   </option>
@@ -1372,6 +1373,9 @@ export function Inspector({ selection, onClearSelection }: { selection: Sel; onC
                 <span>Test Block Sound</span>
               </button>
             </div>
+
+            {/* Call CX Node-Click Script Binding */}
+            <NodeCallScriptSection node={n} isDark={isDark} />
           </div>
         )}
       </aside>

@@ -69,6 +69,19 @@ interface TranscriptState {
   updateMessageText: (msgId: string, text: string) => void;
   updateMessageSender: (msgId: string, sender: TranscriptMessage["sender"]) => void;
   addMessage: (sender: TranscriptMessage["sender"], text: string) => void;
+  addNodeBoundMessage: (
+    nodeId: string,
+    sender: TranscriptMessage["sender"],
+    text: string,
+    subtext?: string
+  ) => TranscriptMessage;
+  updateMessageBinding: (
+    msgId: string,
+    patch: Partial<
+      Pick<TranscriptMessage, "text" | "subtext" | "sender" | "timeOffset" | "targetNodeId" | "triggerNodeKeywords">
+    >
+  ) => void;
+  moveMessage: (msgId: string, direction: "up" | "down") => void;
   deleteMessage: (msgId: string) => void;
   updateCaller: (name: string, phone: string, tier: string) => void;
   resetScenarioToDefault: (scenarioId?: string) => void;
@@ -348,6 +361,46 @@ export const useTranscriptStore = create<TranscriptState>()(
           saveScenarioEdit(scenario, {
             revealedMessageIds: [...get().revealedMessageIds, newMsg.id],
           });
+        },
+
+        addNodeBoundMessage: (nodeId, sender, text, subtext) => {
+          const scenario = { ...get().getActiveScenario() };
+          const newMsg: TranscriptMessage = {
+            id: `node_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            sender,
+            text,
+            ...(subtext ? { subtext } : {}),
+            timeOffset: `00:${(scenario.messages.length * 3 + 2).toString().padStart(2, "0")}`,
+            targetNodeId: nodeId,
+            triggerNodeKeywords: [],
+          };
+          scenario.messages = [...scenario.messages, newMsg];
+          saveScenarioEdit(scenario, {
+            revealedMessageIds: [...get().revealedMessageIds, newMsg.id],
+            activeMessage: newMsg,
+          });
+          return newMsg;
+        },
+
+        updateMessageBinding: (msgId, patch) => {
+          const scenario = { ...get().getActiveScenario() };
+          scenario.messages = scenario.messages.map((m) =>
+            m.id === msgId ? { ...m, ...patch } : m
+          );
+          saveScenarioEdit(scenario);
+        },
+
+        moveMessage: (msgId, direction) => {
+          const scenario = { ...get().getActiveScenario() };
+          const list = [...scenario.messages];
+          const idx = list.findIndex((m) => m.id === msgId);
+          if (idx === -1) return;
+          const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+          if (swapIdx < 0 || swapIdx >= list.length) return;
+          const [moved] = list.splice(idx, 1);
+          list.splice(swapIdx, 0, moved);
+          scenario.messages = list;
+          saveScenarioEdit(scenario);
         },
 
         deleteMessage: (msgId) => {

@@ -21,6 +21,11 @@ describe("SketchToFlowModal", () => {
     expect(screen.getByRole("button", { name: /upload paper photo/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /draw on sketch pad/i }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ box/i }));
+    const labelInput = screen.getByLabelText("Selected Shape Text");
+    fireEvent.change(labelInput, { target: { value: "1. Greet Caller" } });
+    expect(labelInput).toHaveValue("1. Greet Caller");
+
     fireEvent.click(screen.getByRole("button", { name: /sample sketch/i }));
     fireEvent.click(screen.getByRole("button", { name: /recognize shapes offline/i }));
 

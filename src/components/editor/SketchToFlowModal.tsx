@@ -100,11 +100,13 @@ export function SketchToFlowModal({
   // Interactive Paper Sketch Pad state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
+  const draggingStrokeIdRef = useRef<string | null>(null);
+  const dragLastPtRef = useRef<DrawnPoint | null>(null);
   const liveStrokeRef = useRef<DrawnPoint[]>([]);
   const [strokes, setStrokes] = useState<DrawnStroke[]>([]);
-  const [lastShapeLabel, setLastShapeLabel] = useState("");
+  const [selectedStrokeId, setSelectedStrokeId] = useState<string | null>(null);
   const [drawFlowTitle, setDrawFlowTitle] = useState("Paper Sketch Voice Flow");
-  const [drawTool, setDrawTool] = useState<"pen" | "arrow">("pen");
+  const [drawTool, setDrawTool] = useState<"pen" | "move" | "arrow">("pen");
 
   const diagram = useEditorStore((s) => s.diagram);
   const setName = useEditorStore((s) => s.setName);
@@ -165,10 +167,29 @@ export function SketchToFlowModal({
       );
     }
 
-    const drawPolyline = (pts: DrawnPoint[], label?: string, color = "#0f172a") => {
+    const drawPolyline = (
+      pts: DrawnPoint[],
+      label?: string,
+      color = "#0f172a",
+      isSelected = false
+    ) => {
       if (pts.length < 2) return;
-      ctx!.strokeStyle = color;
-      ctx!.lineWidth = 2.8;
+      const minX = Math.min(...pts.map((p) => p.x));
+      const maxX = Math.max(...pts.map((p) => p.x));
+      const minY = Math.min(...pts.map((p) => p.y));
+      const maxY = Math.max(...pts.map((p) => p.y));
+
+      if (isSelected) {
+        ctx!.save();
+        ctx!.strokeStyle = "#0284c7";
+        ctx!.lineWidth = 1.6;
+        ctx!.setLineDash([5, 4]);
+        ctx!.strokeRect(minX - 8, minY - 8, Math.max(16, maxX - minX + 16), Math.max(16, maxY - minY + 16));
+        ctx!.restore();
+      }
+
+      ctx!.strokeStyle = isSelected ? "#0369a1" : color;
+      ctx!.lineWidth = isSelected ? 3.2 : 2.8;
       ctx!.lineCap = "round";
       ctx!.lineJoin = "round";
       ctx!.beginPath();
@@ -179,10 +200,6 @@ export function SketchToFlowModal({
       ctx!.stroke();
 
       if (label) {
-        const minX = Math.min(...pts.map((p) => p.x));
-        const maxX = Math.max(...pts.map((p) => p.x));
-        const minY = Math.min(...pts.map((p) => p.y));
-        const maxY = Math.max(...pts.map((p) => p.y));
         ctx!.fillStyle = "#c00000";
         ctx!.font = "bold 12px sans-serif";
         ctx!.textAlign = "center";
@@ -190,15 +207,15 @@ export function SketchToFlowModal({
       }
     };
 
-    strokes.forEach((s) => drawPolyline(s.points, s.label));
+    strokes.forEach((s) => drawPolyline(s.points, s.label, "#0f172a", s.id === selectedStrokeId));
     if (extraPoints && extraPoints.length > 1) {
-      drawPolyline(extraPoints, undefined, drawTool === "arrow" ? "#0284c7" : "#0f172a");
+      drawPolyline(extraPoints, undefined, drawTool === "arrow" ? "#0284c7" : "#0f172a", false);
     }
   };
 
   useEffect(() => {
     redrawSketchCanvas();
-  }, [strokes, inputMode, isOpen, drawTool]);
+  }, [strokes, selectedStrokeId, inputMode, isOpen, drawTool]);
 
   if (!isOpen) return null;
 
@@ -325,17 +342,86 @@ export function SketchToFlowModal({
     };
   };
 
+  const findStrokeAtPoint = (pt: DrawnPoint): DrawnStroke | null => {
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      const s = strokes[i];
+      if (!s.points.length) continue;
+      const minX = Math.min(...s.points.map((p) => p.x)) - 12;
+      const maxX = Math.max(...s.points.map((p) => p.x)) + 12;
+      const minY = Math.min(...s.points.map((p) => p.y)) - 12;
+      const maxY = Math.max(...s.points.map((p) => p.y)) + 12;
+      if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) {
+        return s;
+      }
+    }
+    return null;
+  };
+
+  const selectedStroke =
+    strokes.find((s) => s.id === selectedStrokeId) ||
+    strokes[strokes.length - 1] ||
+    null;
+
+  const updateSelectedStrokeLabel = (nextLabel: string) => {
+    if (!selectedStroke) return;
+    const targetId = selectedStroke.id;
+    setSelectedStrokeId(targetId);
+    setStrokes((prev) =>
+      prev.map((s) => (s.id === targetId ? { ...s, label: nextLabel } : s))
+    );
+  };
+
   const finishActiveStroke = () => {
+    draggingStrokeIdRef.current = null;
+    dragLastPtRef.current = null;
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
     const pts = liveStrokeRef.current;
     liveStrokeRef.current = [];
     if (pts.length >= 2) {
-      setStrokes((prev) => [
-        ...prev,
-        { id: `st_${Date.now()}_${prev.length}`, points: pts },
-      ]);
+      const newId = `st_${Date.now()}_${strokes.length}`;
+      setStrokes((prev) => [...prev, { id: newId, points: pts }]);
+      setSelectedStrokeId(newId);
     }
+  };
+
+  const handleStartCanvasInteraction = (clientX: number, clientY: number) => {
+    const pt = getCanvasPoint(clientX, clientY);
+    if (drawTool === "move") {
+      const hit = findStrokeAtPoint(pt);
+      if (hit) {
+        setSelectedStrokeId(hit.id);
+        draggingStrokeIdRef.current = hit.id;
+        dragLastPtRef.current = pt;
+      } else {
+        setSelectedStrokeId(null);
+      }
+      return;
+    }
+    isDrawingRef.current = true;
+    liveStrokeRef.current = [pt];
+    redrawSketchCanvas(liveStrokeRef.current);
+  };
+
+  const handleMoveCanvasInteraction = (clientX: number, clientY: number) => {
+    const pt = getCanvasPoint(clientX, clientY);
+    if (drawTool === "move" && draggingStrokeIdRef.current && dragLastPtRef.current) {
+      const dx = pt.x - dragLastPtRef.current.x;
+      const dy = pt.y - dragLastPtRef.current.y;
+      dragLastPtRef.current = pt;
+      const dragId = draggingStrokeIdRef.current;
+      setStrokes((prev) =>
+        prev.map((s) =>
+          s.id === dragId
+            ? { ...s, points: s.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) }
+            : s
+        )
+      );
+      return;
+    }
+    if (!isDrawingRef.current) return;
+    liveStrokeRef.current = [...liveStrokeRef.current, pt];
+    redrawSketchCanvas(liveStrokeRef.current);
   };
 
   const addQuickStamp = (kind: "pill" | "box" | "decision" | "arrow") => {
@@ -387,10 +473,10 @@ export function SketchToFlowModal({
       label = "Next";
     }
 
-    setStrokes((prev) => [
-      ...prev,
-      { id: `stamp_${Date.now()}_${prev.length}`, points: pts, label },
-    ]);
+    const newId = `stamp_${Date.now()}_${strokes.length}`;
+    setStrokes((prev) => [...prev, { id: newId, points: pts, label }]);
+    setSelectedStrokeId(newId);
+    setDrawTool("move");
   };
 
   const loadSampleSketch = () => {
@@ -462,16 +548,9 @@ export function SketchToFlowModal({
         ],
       },
     ]);
+    setSelectedStrokeId("smp_1");
+    setDrawTool("move");
     setErrorMsg(null);
-  };
-
-  const handleAttachLabelToLastStroke = () => {
-    const trimmed = lastShapeLabel.trim();
-    if (!trimmed || strokes.length === 0) return;
-    setStrokes((prev) =>
-      prev.map((s, idx) => (idx === prev.length - 1 ? { ...s, label: trimmed } : s))
-    );
-    setLastShapeLabel("");
   };
 
   return createPortal(
@@ -670,6 +749,40 @@ export function SketchToFlowModal({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => setDrawTool("move")}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      drawTool === "move"
+                        ? "border-sky-400 bg-sky-600 text-white"
+                        : "border-[#232c3d] bg-[#151b27] text-slate-300 hover:text-white"
+                    }`}
+                    title="Select, Drag & Move any shape on the Sketch Pad"
+                  >
+                    ✋ Move / Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDrawTool("pen")}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      drawTool === "pen"
+                        ? "border-[#c00000] bg-[#c00000] text-white"
+                        : "border-[#232c3d] bg-[#151b27] text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    ✏️ Draw
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDrawTool("arrow")}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      drawTool === "arrow"
+                        ? "border-sky-500 bg-sky-700 text-white"
+                        : "border-[#232c3d] bg-[#151b27] text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    ➔ Arrow
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => addQuickStamp("pill")}
                     className="rounded-lg border border-sky-700/60 bg-sky-950/40 px-2 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900/50 cursor-pointer"
                   >
@@ -700,21 +813,33 @@ export function SketchToFlowModal({
                 <div className="flex items-center gap-1.5">
                   <input
                     type="text"
-                    value={lastShapeLabel}
-                    onChange={(e) => setLastShapeLabel(e.target.value)}
-                    placeholder="Label last shape..."
-                    className="rounded-lg border border-[#232c3d] bg-[#151b27] px-2.5 py-1.5 text-xs text-white w-40"
+                    aria-label="Selected Shape Text"
+                    value={selectedStroke?.label ?? ""}
+                    onChange={(e) => updateSelectedStrokeLabel(e.target.value)}
+                    disabled={!selectedStroke}
+                    placeholder={selectedStroke ? "Type text inside shape..." : "Select or add a shape first..."}
+                    className="rounded-lg border border-[#232c3d] bg-[#151b27] px-2.5 py-1.5 text-xs text-white w-48 focus:border-sky-500 focus:outline-none disabled:opacity-50"
                   />
+                  {selectedStroke && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const delId = selectedStroke.id;
+                        setStrokes((prev) => prev.filter((s) => s.id !== delId));
+                        setSelectedStrokeId(null);
+                      }}
+                      className="rounded-lg border border-rose-800/60 bg-rose-950/40 px-2 py-1.5 text-xs text-rose-300 hover:bg-rose-900/50 cursor-pointer"
+                      title="Delete selected shape"
+                    >
+                      🗑️
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleAttachLabelToLastStroke}
-                    className="rounded-lg border border-sky-700 bg-sky-950/50 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-900/60 cursor-pointer"
-                  >
-                    + Label
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStrokes((prev) => prev.slice(0, -1))}
+                    onClick={() => {
+                      setStrokes((prev) => prev.slice(0, -1));
+                      setSelectedStrokeId(null);
+                    }}
                     className="rounded-lg border border-[#232c3d] bg-[#151b27] px-2.5 py-1.5 text-xs text-slate-300 hover:text-white cursor-pointer"
                   >
                     ↶ Undo
@@ -723,6 +848,7 @@ export function SketchToFlowModal({
                     type="button"
                     onClick={() => {
                       setStrokes([]);
+                      setSelectedStrokeId(null);
                       setSpec(null);
                     }}
                     className="rounded-lg border border-rose-900/60 bg-rose-950/40 px-2.5 py-1.5 text-xs text-rose-300 cursor-pointer"
@@ -738,50 +864,33 @@ export function SketchToFlowModal({
                 height={270}
                 onMouseDown={(e) => {
                   if (e.button !== 0) return;
-                  isDrawingRef.current = true;
-                  const pt = getCanvasPoint(e.clientX, e.clientY);
-                  liveStrokeRef.current = [pt];
-                  redrawSketchCanvas(liveStrokeRef.current);
+                  handleStartCanvasInteraction(e.clientX, e.clientY);
                 }}
                 onMouseMove={(e) => {
-                  if (!isDrawingRef.current) return;
-                  const pt = getCanvasPoint(e.clientX, e.clientY);
-                  liveStrokeRef.current = [...liveStrokeRef.current, pt];
-                  redrawSketchCanvas(liveStrokeRef.current);
+                  handleMoveCanvasInteraction(e.clientX, e.clientY);
                 }}
                 onMouseUp={finishActiveStroke}
                 onMouseLeave={finishActiveStroke}
                 onTouchStart={(e) => {
                   const t = e.touches[0];
                   if (!t) return;
-                  isDrawingRef.current = true;
-                  const pt = getCanvasPoint(t.clientX, t.clientY);
-                  liveStrokeRef.current = [pt];
-                  redrawSketchCanvas(liveStrokeRef.current);
+                  handleStartCanvasInteraction(t.clientX, t.clientY);
                 }}
                 onTouchMove={(e) => {
-                  if (!isDrawingRef.current) return;
                   const t = e.touches[0];
                   if (!t) return;
-                  const pt = getCanvasPoint(t.clientX, t.clientY);
-                  liveStrokeRef.current = [...liveStrokeRef.current, pt];
-                  redrawSketchCanvas(liveStrokeRef.current);
+                  handleMoveCanvasInteraction(t.clientX, t.clientY);
                 }}
                 onTouchEnd={finishActiveStroke}
-                className="w-full h-[270px] rounded-xl border-2 border-[#334155] bg-[#f8fafc] cursor-crosshair touch-none shadow-inner block"
+                className={`w-full h-[270px] rounded-xl border-2 border-[#334155] bg-[#f8fafc] touch-none shadow-inner block ${
+                  drawTool === "move" ? "cursor-move" : "cursor-crosshair"
+                }`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                <div className="flex items-center gap-2">
-                  <span>💡 Draw shapes &amp; arrows with mouse/touch OR click <strong>+ Pill / + Box / + Diamond / ✨ Sample Sketch</strong>.</span>
-                  <button
-                    type="button"
-                    onClick={() => setDrawTool((t) => (t === "pen" ? "arrow" : "pen"))}
-                    className="rounded border border-[#232c3d] bg-[#151b27] px-2 py-0.5 text-[10.5px] font-semibold text-sky-300 cursor-pointer"
-                  >
-                    Tool: {drawTool === "pen" ? "✏️ Pen" : "➔ Arrow"}
-                  </button>
-                </div>
+                <span>
+                  💡 Tip: Use <strong>✋ Move / Edit</strong> to drag any shape &amp; edit its text live, or switch to <strong>✏️ Draw / ➔ Arrow</strong> to sketch freehand.
+                </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

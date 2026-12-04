@@ -198,19 +198,34 @@ export function TemplateModal({
         {/* Search & Category Filter */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-gray-800/80 px-6 py-3.5 bg-gray-950/20">
           <div className="flex flex-wrap items-center gap-1.5">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                  selectedCategory === cat
-                    ? "bg-sky-600 text-white shadow-sm font-semibold"
-                    : "bg-gray-900 border border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-700"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const count =
+                cat === "All"
+                  ? allTemplates.length
+                  : allTemplates.filter((t) => t.category === cat).length;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition flex items-center gap-1.5 ${
+                    selectedCategory === cat
+                      ? "bg-sky-600 text-white shadow-sm font-semibold"
+                      : "bg-gray-900 border border-gray-800 text-gray-400 hover:text-gray-200 hover:border-gray-700"
+                  }`}
+                >
+                  <span>{cat}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0 text-[10px] ${
+                      selectedCategory === cat
+                        ? "bg-sky-800/70 text-sky-100"
+                        : "bg-gray-800 text-gray-400"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="relative min-w-[200px]">

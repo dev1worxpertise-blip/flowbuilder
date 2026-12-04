@@ -11,7 +11,7 @@ describe("SketchToFlowModal", () => {
     window.localStorage.clear();
   });
 
-  it("renders paper upload and live sketch pad tabs cleanly", () => {
+  it("renders paper upload and live sketch pad tabs, loads sample sketch, recognizes offline shapes, and builds flow", () => {
     useEditorStore.getState().loadDiagram(createEmptyDiagram("Empty"));
     const onClose = vi.fn();
 
@@ -21,7 +21,18 @@ describe("SketchToFlowModal", () => {
     expect(screen.getByRole("button", { name: /upload paper photo/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /draw on sketch pad/i }));
-    expect(screen.getByRole("button", { name: /recognize shapes offline/i })).toBeInTheDocument();
-    expect(useTranscriptStore.getState()).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /sample sketch/i }));
+    fireEvent.click(screen.getByRole("button", { name: /recognize shapes offline/i }));
+
+    expect(screen.getByLabelText("Extracted Flow Title")).toHaveValue("Customer Support Sketch");
+    expect(screen.getByText(/4 blocks • 3 connectors/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /build high-class flowchart/i }));
+    const diagram = useEditorStore.getState().diagram!;
+    expect(diagram.name).toBe("Customer Support Sketch");
+    expect(diagram.nodes).toHaveLength(4);
+    expect(diagram.edges).toHaveLength(3);
+    expect(useTranscriptStore.getState().getActiveScenario().messages).toHaveLength(4);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

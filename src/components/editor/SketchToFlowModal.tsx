@@ -99,10 +99,12 @@ export function SketchToFlowModal({
 
   // Interactive Paper Sketch Pad state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = useRef(false);
+  const liveStrokeRef = useRef<DrawnPoint[]>([]);
   const [strokes, setStrokes] = useState<DrawnStroke[]>([]);
-  const [activePoints, setActivePoints] = useState<DrawnPoint[] | null>(null);
   const [lastShapeLabel, setLastShapeLabel] = useState("");
   const [drawFlowTitle, setDrawFlowTitle] = useState("Paper Sketch Voice Flow");
+  const [drawTool, setDrawTool] = useState<"pen" | "arrow">("pen");
 
   const diagram = useEditorStore((s) => s.diagram);
   const setName = useEditorStore((s) => s.setName);
@@ -131,50 +133,72 @@ export function SketchToFlowModal({
     }
   }, [provider]);
 
-  useEffect(() => {
+  const redrawSketchCanvas = (extraPoints?: DrawnPoint[]) => {
     const canvas = canvasRef.current;
     if (!canvas || inputMode !== "draw") return;
-    const ctx = canvas.getContext("2d");
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch {
+      return;
+    }
     if (!ctx) return;
 
-    // Cream architectural paper background with faint dot grid
-    ctx.fillStyle = "#fcfaf2";
+    // Crisp architectural paper background with visible dot grid
+    ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#cbd5e1";
-    for (let x = 16; x < canvas.width; x += 20) {
-      for (let y = 16; y < canvas.height; y += 20) {
-        ctx.fillRect(x, y, 1.5, 1.5);
+    ctx.fillStyle = "#94a3b8";
+    for (let x = 20; x < canvas.width; x += 24) {
+      for (let y = 20; y < canvas.height; y += 24) {
+        ctx.fillRect(x, y, 1.6, 1.6);
       }
     }
 
-    const drawPolyline = (pts: DrawnPoint[], label?: string) => {
+    if (strokes.length === 0 && (!extraPoints || extraPoints.length === 0)) {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "Draw boxes, ovals, diamonds & arrows here with mouse/touch — or use quick shape buttons above!",
+        canvas.width / 2,
+        canvas.height / 2
+      );
+    }
+
+    const drawPolyline = (pts: DrawnPoint[], label?: string, color = "#0f172a") => {
       if (pts.length < 2) return;
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx!.strokeStyle = color;
+      ctx!.lineWidth = 2.8;
+      ctx!.lineCap = "round";
+      ctx!.lineJoin = "round";
+      ctx!.beginPath();
+      ctx!.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx!.lineTo(pts[i].x, pts[i].y);
       }
-      ctx.stroke();
+      ctx!.stroke();
 
       if (label) {
         const minX = Math.min(...pts.map((p) => p.x));
         const maxX = Math.max(...pts.map((p) => p.x));
         const minY = Math.min(...pts.map((p) => p.y));
         const maxY = Math.max(...pts.map((p) => p.y));
-        ctx.fillStyle = "#b91c1c";
-        ctx.font = "bold 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(label, (minX + maxX) / 2, (minY + maxY) / 2 + 4);
+        ctx!.fillStyle = "#c00000";
+        ctx!.font = "bold 12px sans-serif";
+        ctx!.textAlign = "center";
+        ctx!.fillText(label, (minX + maxX) / 2, (minY + maxY) / 2 + 4);
       }
     };
 
     strokes.forEach((s) => drawPolyline(s.points, s.label));
-    if (activePoints) drawPolyline(activePoints);
-  }, [strokes, activePoints, inputMode]);
+    if (extraPoints && extraPoints.length > 1) {
+      drawPolyline(extraPoints, undefined, drawTool === "arrow" ? "#0284c7" : "#0f172a");
+    }
+  };
+
+  useEffect(() => {
+    redrawSketchCanvas();
+  }, [strokes, inputMode, isOpen, drawTool]);
 
   if (!isOpen) return null;
 
@@ -289,14 +313,156 @@ export function SketchToFlowModal({
     onClose();
   };
 
-  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>): DrawnPoint => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scaleX = e.currentTarget.width / rect.width;
-    const scaleY = e.currentTarget.height / rect.height;
+  const getCanvasPoint = (clientX: number, clientY: number): DrawnPoint => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || canvas.width;
+    const h = rect.height || canvas.height;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: ((clientX - rect.left) * canvas.width) / w,
+      y: ((clientY - rect.top) * canvas.height) / h,
     };
+  };
+
+  const finishActiveStroke = () => {
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    const pts = liveStrokeRef.current;
+    liveStrokeRef.current = [];
+    if (pts.length >= 2) {
+      setStrokes((prev) => [
+        ...prev,
+        { id: `st_${Date.now()}_${prev.length}`, points: pts },
+      ]);
+    }
+  };
+
+  const addQuickStamp = (kind: "pill" | "box" | "decision" | "arrow") => {
+    const idx = strokes.length;
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    const cx = 130 + col * 240;
+    const cy = 95 + row * 110;
+    let pts: DrawnPoint[] = [];
+    let label = "";
+
+    if (kind === "pill") {
+      label = idx === 0 ? "1. Start" : "End";
+      for (let a = 0; a <= 16; a++) {
+        const theta = (a / 16) * Math.PI * 2;
+        pts.push({ x: cx + Math.cos(theta) * 58, y: cy + Math.sin(theta) * 28 });
+      }
+    } else if (kind === "box") {
+      label = `Step ${idx + 1}`;
+      pts = [
+        { x: cx - 60, y: cy - 32 },
+        { x: cx + 60, y: cy - 32 },
+        { x: cx + 60, y: cy + 32 },
+        { x: cx - 60, y: cy + 32 },
+        { x: cx - 60, y: cy - 32 },
+      ];
+    } else if (kind === "decision") {
+      label = "Valid?";
+      pts = [
+        { x: cx, y: cy - 44 },
+        { x: cx + 56, y: cy },
+        { x: cx, y: cy + 44 },
+        { x: cx - 56, y: cy },
+        { x: cx, y: cy - 44 },
+      ];
+    } else {
+      const prev = strokes[strokes.length - 1];
+      const nextCx = cx;
+      const prevCx = prev
+        ? prev.points.reduce((sum, p) => sum + p.x, 0) / prev.points.length
+        : cx - 180;
+      const prevCy = prev
+        ? prev.points.reduce((sum, p) => sum + p.y, 0) / prev.points.length
+        : cy;
+      pts = [
+        { x: prevCx + 45, y: prevCy },
+        { x: nextCx - 20, y: prevCy },
+      ];
+      label = "Next";
+    }
+
+    setStrokes((prev) => [
+      ...prev,
+      { id: `stamp_${Date.now()}_${prev.length}`, points: pts, label },
+    ]);
+  };
+
+  const loadSampleSketch = () => {
+    setDrawFlowTitle("Customer Support Sketch");
+    setStrokes([
+      {
+        id: "smp_1",
+        label: "1. Call In",
+        points: Array.from({ length: 17 }, (_, a) => {
+          const th = (a / 16) * Math.PI * 2;
+          return { x: 105 + Math.cos(th) * 52, y: 135 + Math.sin(th) * 28 };
+        }),
+      },
+      {
+        id: "smp_e1",
+        label: "SIP",
+        points: [
+          { x: 158, y: 135 },
+          { x: 245, y: 135 },
+        ],
+      },
+      {
+        id: "smp_2",
+        label: "AI Sales?",
+        points: [
+          { x: 305, y: 85 },
+          { x: 365, y: 135 },
+          { x: 305, y: 185 },
+          { x: 245, y: 135 },
+          { x: 305, y: 85 },
+        ],
+      },
+      {
+        id: "smp_e2",
+        label: "Yes",
+        points: [
+          { x: 365, y: 120 },
+          { x: 475, y: 85 },
+        ],
+      },
+      {
+        id: "smp_3",
+        label: "2. Sales FAQ",
+        points: [
+          { x: 475, y: 48 },
+          { x: 615, y: 48 },
+          { x: 615, y: 112 },
+          { x: 475, y: 112 },
+          { x: 475, y: 48 },
+        ],
+      },
+      {
+        id: "smp_e3",
+        label: "No",
+        points: [
+          { x: 365, y: 150 },
+          { x: 475, y: 205 },
+        ],
+      },
+      {
+        id: "smp_4",
+        label: "Human Agent",
+        points: [
+          { x: 475, y: 175 },
+          { x: 615, y: 175 },
+          { x: 615, y: 235 },
+          { x: 475, y: 235 },
+          { x: 475, y: 175 },
+        ],
+      },
+    ]);
+    setErrorMsg(null);
   };
 
   const handleAttachLabelToLastStroke = () => {
@@ -499,15 +665,45 @@ export function SketchToFlowModal({
                   value={drawFlowTitle}
                   onChange={(e) => setDrawFlowTitle(e.target.value)}
                   placeholder="Diagram title..."
-                  className="rounded-lg border border-[#232c3d] bg-[#151b27] px-3 py-1.5 text-xs font-semibold text-white w-60"
+                  className="rounded-lg border border-[#232c3d] bg-[#151b27] px-3 py-1.5 text-xs font-semibold text-white w-52"
                 />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => addQuickStamp("pill")}
+                    className="rounded-lg border border-sky-700/60 bg-sky-950/40 px-2 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900/50 cursor-pointer"
+                  >
+                    + Pill
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addQuickStamp("box")}
+                    className="rounded-lg border border-blue-700/60 bg-blue-950/40 px-2 py-1 text-[11px] font-semibold text-blue-200 hover:bg-blue-900/50 cursor-pointer"
+                  >
+                    + Box
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addQuickStamp("decision")}
+                    className="rounded-lg border border-amber-700/60 bg-amber-950/40 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/50 cursor-pointer"
+                  >
+                    + Diamond
+                  </button>
+                  <button
+                    type="button"
+                    onClick={loadSampleSketch}
+                    className="rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/50 cursor-pointer"
+                  >
+                    ✨ Sample Sketch
+                  </button>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="text"
                     value={lastShapeLabel}
                     onChange={(e) => setLastShapeLabel(e.target.value)}
-                    placeholder="Label last drawn block..."
-                    className="rounded-lg border border-[#232c3d] bg-[#151b27] px-2.5 py-1.5 text-xs text-white w-48"
+                    placeholder="Label last shape..."
+                    className="rounded-lg border border-[#232c3d] bg-[#151b27] px-2.5 py-1.5 text-xs text-white w-40"
                   />
                   <button
                     type="button"
@@ -540,28 +736,52 @@ export function SketchToFlowModal({
                 ref={canvasRef}
                 width={760}
                 height={270}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  setActivePoints([getCanvasPoint(e)]);
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  isDrawingRef.current = true;
+                  const pt = getCanvasPoint(e.clientX, e.clientY);
+                  liveStrokeRef.current = [pt];
+                  redrawSketchCanvas(liveStrokeRef.current);
                 }}
-                onPointerMove={(e) => {
-                  if (!activePoints) return;
-                  setActivePoints((prev) => (prev ? [...prev, getCanvasPoint(e)] : null));
+                onMouseMove={(e) => {
+                  if (!isDrawingRef.current) return;
+                  const pt = getCanvasPoint(e.clientX, e.clientY);
+                  liveStrokeRef.current = [...liveStrokeRef.current, pt];
+                  redrawSketchCanvas(liveStrokeRef.current);
                 }}
-                onPointerUp={() => {
-                  if (activePoints && activePoints.length > 1) {
-                    setStrokes((prev) => [
-                      ...prev,
-                      { id: `st_${Date.now()}_${prev.length}`, points: activePoints },
-                    ]);
-                  }
-                  setActivePoints(null);
+                onMouseUp={finishActiveStroke}
+                onMouseLeave={finishActiveStroke}
+                onTouchStart={(e) => {
+                  const t = e.touches[0];
+                  if (!t) return;
+                  isDrawingRef.current = true;
+                  const pt = getCanvasPoint(t.clientX, t.clientY);
+                  liveStrokeRef.current = [pt];
+                  redrawSketchCanvas(liveStrokeRef.current);
                 }}
-                className="w-full rounded-xl border-2 border-[#232c3d] cursor-crosshair touch-none shadow-inner"
+                onTouchMove={(e) => {
+                  if (!isDrawingRef.current) return;
+                  const t = e.touches[0];
+                  if (!t) return;
+                  const pt = getCanvasPoint(t.clientX, t.clientY);
+                  liveStrokeRef.current = [...liveStrokeRef.current, pt];
+                  redrawSketchCanvas(liveStrokeRef.current);
+                }}
+                onTouchEnd={finishActiveStroke}
+                className="w-full h-[270px] rounded-xl border-2 border-[#334155] bg-[#f8fafc] cursor-crosshair touch-none shadow-inner block"
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span>💡 Draw circles/ovals (Start/End), boxes (Steps), diamonds (Decisions), and draw arrows between them.</span>
+                <div className="flex items-center gap-2">
+                  <span>💡 Draw shapes &amp; arrows with mouse/touch OR click <strong>+ Pill / + Box / + Diamond / ✨ Sample Sketch</strong>.</span>
+                  <button
+                    type="button"
+                    onClick={() => setDrawTool((t) => (t === "pen" ? "arrow" : "pen"))}
+                    className="rounded border border-[#232c3d] bg-[#151b27] px-2 py-0.5 text-[10.5px] font-semibold text-sky-300 cursor-pointer"
+                  >
+                    Tool: {drawTool === "pen" ? "✏️ Pen" : "➔ Arrow"}
+                  </button>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
